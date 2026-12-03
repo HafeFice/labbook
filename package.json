@@ -1,0 +1,192 @@
+{
+  "name": "laborbuch-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Electronic lab notebook for synthetic chemistry: entries, stoichiometry, raw data and an optional AI assistant",
+  "author": "Sebastian Trunschke",
+  "license": "MIT",
+  "homepage": "https://github.com/HafeFice/labbook",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HafeFice/labbook.git"
+  },
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"test/*.test.ts\"",
+    "pruefe": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/pruefe-laborbuch.ts",
+    "selbsttest": "electron-vite build && electron . --selbsttest",
+    "oberflaechentest": "electron-vite build && node scripts/oberflaechentest.mjs",
+    "icon": "electron scripts/icon.mjs",
+    "installer-bild": "electron scripts/installer-bild.mjs",
+    "veroeffentlichen": "node scripts/veroeffentlichen.mjs",
+    "github-release": "node scripts/github-release.mjs",
+    "lizenzen": "node scripts/drittlizenzen.mjs",
+    "anschluss": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/anschluss.mjs",
+    "installer": "node scripts/drittlizenzen.mjs && electron scripts/installer-bild.mjs && electron-vite build && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/anschluss.mjs && electron-builder --win --x64",
+    "installer:ordner": "electron-vite build && electron-builder --win --x64 --dir"
+  },
+  "dependencies": {
+    "node-pty": "^1.1.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "dompurify": "^3.4.17",
+    "electron": "^44.11.3",
+    "electron-builder": "26.17.0",
+    "electron-vite": "^6.0.0",
+    "events": "3.3.0",
+    "ketcher-core": "3.18.0",
+    "ketcher-react": "3.18.0",
+    "ketcher-standalone": "3.18.0",
+    "lexical": "0.40.0",
+    "markdown-it": "^15.0.3",
+    "pptxgenjs": "3.12.0",
+    "prosemirror-commands": "1.7.2",
+    "prosemirror-dropcursor": "1.8.4",
+    "prosemirror-gapcursor": "1.4.1",
+    "prosemirror-history": "1.5.1",
+    "prosemirror-inputrules": "1.5.1",
+    "prosemirror-keymap": "1.2.3",
+    "prosemirror-markdown": "1.13.8",
+    "prosemirror-model": "1.25.12",
+    "prosemirror-schema-list": "1.5.1",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-tables": "1.8.5",
+    "prosemirror-transform": "1.12.2",
+    "prosemirror-view": "1.42.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.4"
+  },
+  "overrides": {
+    "image-size": "2.0.4",
+    "prosemirror-view": "1.42.6",
+    "prosemirror-transform": "1.12.2",
+    "prosemirror-markdown": {
+      "markdown-it": "14.3.3"
+    },
+    "onnxruntime-node": "file:./scripts/leer-paket",
+    "sharp": "file:./scripts/leer-paket"
+  },
+  "build": {
+    "appId": "de.laborbuch.app",
+    "productName": "Laborbuch",
+    "copyright": "Sebastian Trunschke",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/lizenzen",
+        "to": "lizenzen",
+        "filter": [
+          "THIRD_PARTY_LICENSES.txt"
+        ]
+      },
+      {
+        "from": "LICENSE",
+        "to": "LICENSE.txt"
+      },
+      {
+        "from": "resources/chrompotato",
+        "to": "chrompotato",
+        "filter": [
+          "Chrompotato_v*.html"
+        ]
+      },
+      {
+        "from": "resources/anschluss",
+        "to": "anschluss",
+        "filter": [
+          "*.mcpb",
+          "aktuell/**"
+        ]
+      },
+      {
+        "from": "resources/beispiel",
+        "to": "beispiel",
+        "filter": [
+          "Schema.svg",
+          "Schema.cdx"
+        ]
+      },
+      {
+        "from": "resources/beispiel",
+        "to": "beispiel",
+        "filter": [
+          "Schema.svg",
+          "Schema.cdx"
+        ]
+      },
+      {
+        "from": "resources/auswertung",
+        "to": "auswertung",
+        "filter": [
+          "auswertung.py"
+        ]
+      },
+      {
+        "from": "resources/anleitung",
+        "to": "anleitung",
+        "filter": [
+          "Anleitung_fuer_Claude.md",
+          "Einrichtung_fuer_Claude.md"
+        ]
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/node-pty/**"
+    ],
+    "npmRebuild": false,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerHeaderIcon": "build/icon.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Laborbuch",
+      "artifactName": "Laborbuch-Setup-${version}.exe",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "language": "1031",
+      "installerLanguages": [
+        "de_DE",
+        "en_US"
+      ]
+    },
+    "electronLanguages": [
+      "de",
+      "en-US"
+    ]
+  }
+}

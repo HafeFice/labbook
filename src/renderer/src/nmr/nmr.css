@@ -1,0 +1,398 @@
+/* Laborbuch NMR: gleiche Grundfarben und Schrift wie die Laborbuch-App (neutral, Farbe nur zum Hervorheben).
+   Aufbau seit dem Umbau vom 17.11.2026: Kopfzeile mit den Reitern der Messungen, darunter das Band (Reiterzeile auf
+   getöntem Grund, weiße Fläche mit den Knöpfen, unten eine Kante mit Schatten: setzt den Kopf vom Spektrum ab), links
+   die Listen mit dem Bericht darunter, rechts das Spektrum, unten die Fußzeile. */
+:root {
+  --grund: #f4f6f9;
+  --karte: #ffffff;
+  --linie: #e1e5eb;
+  --linie-hell: #eef1f4;
+  --linie-kraeftig: #d3d9e0;
+  --text: #16202c;
+  --text-2: #4b5664;
+  --text-3: #5e6977;
+  --akzent: #2b2f36;
+  --akzent-dunkel: #15181d;
+  --akzent-rand: #c6ccd4;
+  --blau: #1f5fbf;
+  --leiste: #f6f6f7;
+  --leiste-hover: #ebebed;
+  --leiste-aktiv: #e2e2e6;
+  --band-grund: #edf0f4;
+  --sym-blau: #1f66d1;
+  --sym-rot: #c62828;
+  --sym-gruen: #2e7d32;
+  --sym-orange: #d9822b;
+  font-family: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--grund);
+  font-size: 13px;
+  line-height: 1.45;
+}
+* { box-sizing: border-box; }
+/* unten im Hauptfenster kann die Fläche schmal sein (Andock, Hinweis vom 03.11.2026): dann bleibt die Ansicht
+   mindestens 960 breit und lässt sich mit Rollbalken verschieben. In der Höhe füllt sie immer genau den Kasten
+   (Hinweis vom 05.11.2026: blieb sonst 420 hoch, im großen Kasten mit weißer Fläche darunter, im kleinen
+   abgeschnitten); das Spektrum nimmt, was nach Kopf, Leisten und Fußzeile übrig ist. Dafür braucht auch #nmr die volle
+   Höhe, sonst gilt height: 100% der Ansicht nicht. */
+html, body, #nmr { height: 100%; }
+body { margin: 0; overflow: auto; }
+button, input, select, textarea { font: inherit; color: inherit; }
+::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-thumb { background-color: #d3d7dd; background-clip: padding-box; border: 3px solid transparent; border-radius: 12px; min-height: 36px; }
+::-webkit-scrollbar-thumb:hover { background-color: #b4bac2; }
+
+.nmr-laedt, .nmr-fehler { height: 100vh; display: grid; place-items: center; color: var(--text-3); font-size: 14px; padding: 24px; text-align: center; }
+.nmr-fehler { color: #b3261e; }
+
+.nmr { height: 100%; min-width: 960px; min-height: 0; display: flex; flex-direction: column; background: var(--grund); }
+
+/* Symbole: Grundform in der Schriftfarbe, was der Knopf tut in einer Akzentfarbe (symbole.tsx) */
+.nmr-sym { flex: none; color: #39424e; }
+.nmr-sym .a { stroke: var(--sym-blau); }
+.nmr-sym .r { stroke: var(--sym-rot); }
+.nmr-sym .g { stroke: var(--sym-gruen); }
+.nmr-sym .o { stroke: var(--sym-orange); }
+.nmr-sym .fa { fill: var(--sym-blau); stroke: none; }
+.nmr-sym .leise { opacity: 0.4; }
+.nmr-sym text.tw { fill: #fff; stroke: none; font: 700 6.6px 'Segoe UI', sans-serif; }
+
+/* Kopfzeile */
+.nmr-titel { display: flex; align-items: center; gap: 8px; padding: 7px 14px; background: var(--karte); min-height: 42px; white-space: nowrap; }
+.nmr-logo { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--akzent); }
+.nmr-logo svg { width: 17px; height: 17px; color: #fff; }
+.nmr-titel > b { font-size: 14px; }
+.nmr-datei { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 12.5px; margin-left: 4px; }
+.nmr-rechts { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.nmr > .nmr-fehler, .nmr > .nmr-laedt { height: auto; flex: 1; }
+/* Reiter der Messungen (unten im Hauptfenster, AndockKopf.tsx), wie im Browser: der gewählte weiß mit Rand, die Art
+   der Messung als kleine farbige Marke, Schließen am Reiter (Rückmeldung vom 17.11.2026: „etwas schöner“; alles steht auf
+   der Mitte der Zeile, vorher saßen Marke, Name und Kreuz nach der Grundlinie und dadurch leicht versetzt) */
+.nmr-andock-reiter { display: flex; align-items: center; gap: 3px; min-width: 0; max-width: 55%; flex: 0 1 auto; overflow: hidden; margin-left: 8px; padding: 1px; }
+.nmr-andock-reiter-teil { display: flex; align-items: center; min-width: 0; max-width: 270px; height: 28px; padding-right: 3px; border: 1px solid transparent; border-radius: 8px; color: var(--text-2); }
+.nmr-andock-reiter-teil:hover { background: #eef0f3; }
+.nmr-andock-reiter-teil.an { background: #fff; border-color: #cbd2db; box-shadow: 0 1px 2px rgb(20 24 32 / 0.08); color: var(--text); }
+.nmr-andock-reiter-teil > button:first-child { display: flex; align-items: center; gap: 7px; min-width: 0; height: 100%; padding: 0 5px 0 7px; border: 0; background: transparent; color: inherit; font-size: 12.5px; line-height: 1; cursor: pointer; }
+.nmr-andock-reiter-teil.an > button:first-child { font-weight: 600; cursor: default; }
+.nmr-andock-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 18px; }
+.nmr-andock-art { flex: none; padding: 0 5px; border-radius: 4px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em; line-height: 15px; background: #e1ebfb; color: #1b4ea0; }
+.nmr-andock-art.art-lcms { background: #dcf1ec; color: #0b6b62; }
+.nmr-andock-zu { flex: none; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--text-3); cursor: pointer; opacity: 0.55; }
+.nmr-andock-reiter-teil:hover .nmr-andock-zu, .nmr-andock-reiter-teil.an .nmr-andock-zu { opacity: 1; }
+.nmr-andock-zu:hover { background: #dfe3e8; color: var(--text); }
+.nmr-andock-knoepfe { position: fixed; top: 8px; right: 8px; z-index: 20; display: flex; gap: 2px; padding-left: 6px; background: var(--karte); }
+.nmr-titel:has(.nmr-andock-knoepfe) { padding-right: 148px; }
+.nmr-andock-knoepfe button { display: grid; place-items: center; width: 30px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); cursor: pointer; }
+.nmr-andock-knoepfe button:hover { background: var(--leiste-aktiv); color: var(--text); }
+.nmr-chip { display: inline-flex; align-items: center; min-height: 22px; padding: 0 9px; border-radius: 11px; background: var(--leiste-aktiv); font-size: 12px; font-weight: 600; }
+.nmr-chip.leise { background: transparent; border: 1px solid var(--linie); color: var(--text-3); font-weight: 500; }
+/* Nummer des Eintrags in der Farbe seines Projekts, mit dem Verlauf des Eintragskopfs der App (Wunsch vom 17.11.2026) */
+.nmr-nr { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px 0 8px; border-radius: 13px; color: #fff; font-size: 12.5px; font-weight: 700; letter-spacing: 0.03em; background: linear-gradient(118deg, var(--kopf-dunkel, #2b2f36) 0%, var(--kopf-mitte, #4a5361) 62%, var(--kopf-hell, #6a7483) 100%); box-shadow: 0 1px 2px rgb(20 24 32 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.2); }
+.nmr-nr svg { width: 15px; height: 15px; color: #fff; opacity: 0.92; }
+
+/* Band: Reiterzeile auf getöntem Grund, der gewählte Reiter geht in die weiße Fläche mit den Knöpfen über */
+.nmr-kopf { position: relative; z-index: 3; flex: none; background: var(--karte); border-top: 1px solid var(--linie-kraeftig); border-bottom: 1px solid #cdd3db; box-shadow: 0 3px 8px rgb(20 28 40 / 0.07); }
+.nmr-reiter { display: flex; align-items: flex-end; gap: 12px; padding: 6px 10px 0 12px; background: var(--band-grund); border-bottom: 1px solid var(--linie-kraeftig); }
+.nmr-reiter-liste { display: flex; align-items: flex-end; gap: 3px; }
+.nmr-reiter-liste button { position: relative; height: 30px; margin-bottom: -1px; padding: 0 17px; border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0; background: transparent; color: var(--text-2); font-size: 13px; cursor: pointer; }
+.nmr-reiter-liste button:hover { background: rgb(255 255 255 / 0.65); color: var(--text); }
+.nmr-reiter-liste button.an { background: #fff; border-color: var(--linie-kraeftig); color: var(--text); font-weight: 600; }
+.nmr-reiter-liste button.an::before { content: ''; position: absolute; left: -1px; right: -1px; top: -1px; height: 3px; border-radius: 8px 8px 0 0; background: var(--akzent); }
+/* Analyse: der Reiter, in dem man meistens arbeitet, leicht farbig (Wunsch vom 17.11.2026) */
+.nmr-reiter-liste button.betont { background: #dfe9fa; border-color: #c9d9f3; color: #1b4ea0; }
+.nmr-reiter-liste button.betont:hover { background: #ebf2fd; color: #123f86; }
+.nmr-reiter-liste button.betont.an { background: #fff; border-color: var(--linie-kraeftig); color: #123f86; }
+.nmr-reiter-liste button.betont.an::before { background: var(--blau); }
+/* Schnellleiste rechts in der Reiterzeile: Zoom und Rückgängig, in jedem Reiter zu sehen */
+.nmr-schnell { margin-left: auto; display: flex; align-items: center; gap: 2px; padding-bottom: 4px; }
+.nmr-schnell-trenner { width: 1px; height: 18px; margin: 0 6px; background: #cbd2db; }
+/* Entwurf B (seit 18.11.2026): Reiterzeile in der Farbe des Projekts, der gewählte Reiter weiß wie die Fläche darunter */
+.nmr-kopf.farbig { border-top-color: transparent; }
+.nmr-kopf.farbig .nmr-reiter { background: linear-gradient(118deg, var(--kopf-dunkel) 0%, var(--kopf-mitte) 62%, var(--kopf-hell) 100%); border-bottom-color: transparent; }
+.nmr-kopf.farbig .nmr-reiter-liste button { color: rgb(255 255 255 / 0.88); }
+.nmr-kopf.farbig .nmr-reiter-liste button:hover { background: rgb(255 255 255 / 0.16); color: #fff; }
+.nmr-kopf.farbig .nmr-reiter-liste button.betont { background: rgb(255 255 255 / 0.2); border-color: transparent; color: #fff; }
+.nmr-kopf.farbig .nmr-reiter-liste button.an, .nmr-kopf.farbig .nmr-reiter-liste button.betont.an { background: #fff; border-color: #fff; color: var(--text); }
+.nmr-kopf.farbig .nmr-reiter-liste button.an::before { display: none; }
+.nmr-kopf.farbig .nmr-schnell .nmr-klein, .nmr-kopf.farbig .nmr-schnell .nmr-klein .nmr-sym { color: #fff; }
+.nmr-kopf.farbig .nmr-schnell .nmr-klein .nmr-sym .a { stroke: #fff; }
+.nmr-kopf.farbig .nmr-schnell .nmr-klein:hover:not(:disabled) { background: rgb(255 255 255 / 0.18); border-color: transparent; }
+.nmr-kopf.farbig .nmr-schnell .nmr-klein.an { background: rgb(255 255 255 / 0.26); border-color: rgb(255 255 255 / 0.5); box-shadow: none; }
+.nmr-kopf.farbig .nmr-schnell-trenner { background: rgb(255 255 255 / 0.4); }
+.nmr-klein { flex: none; display: grid; place-items: center; width: 30px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--text-2); cursor: pointer; }
+.nmr-klein svg { width: 19px; height: 19px; }
+.nmr-klein:hover:not(:disabled) { background: #fff; border-color: var(--linie-kraeftig); }
+.nmr-klein.an { background: #fff; border-color: #aab4c1; box-shadow: 0 1px 2px rgb(20 24 32 / 0.08); }
+.nmr-klein.gut svg { color: #1e7a34; }
+.nmr-klein:disabled { opacity: 0.32; cursor: default; }
+.nmr-klein:focus-visible, .nmr-k:focus-visible, .nmr-k-pfeil:focus-visible, .nmr-reiter-liste button:focus-visible, .nmr-tafeln button:focus-visible { outline: 2px solid #2f6fed; outline-offset: 1px; }
+.nmr-band { display: flex; align-items: stretch; padding: 7px 4px 3px; min-height: 100px; overflow-x: auto; overflow-y: hidden; background: var(--karte); }
+.nmr-band.zweid { min-height: 0; }
+.nmr-gruppe { flex: none; display: flex; flex-direction: column; padding: 0 9px; border-right: 1px solid var(--linie); }
+.nmr-gruppe.breit { flex: 0 1 auto; min-width: 230px; max-width: 44%; }
+.nmr-gruppe:last-child { border-right: none; }
+.nmr-gruppe-knoepfe { display: flex; align-items: stretch; gap: 3px; flex: 1; }
+.nmr-gruppe-knoepfe > .nmr-spektren, .nmr-gruppe-knoepfe > .nmr-farben { align-self: flex-start; }
+.nmr-gruppe-titel { text-align: center; font-size: 10.5px; letter-spacing: 0.03em; color: var(--text-3); padding: 3px 0 2px; white-space: nowrap; }
+/* großer Knopf: Symbol, Name, darunter bei Bedarf der Pfeil zu seinen Einstellungen */
+.nmr-k-huelle { position: relative; display: flex; flex-direction: column; width: 72px; min-height: 72px; border: 1px solid transparent; border-radius: 8px; transition: background 0.1s, border-color 0.1s; }
+.nmr-k-huelle:hover:not(:has(.nmr-k:disabled)) { background: #f4f6f9; border-color: var(--linie-kraeftig); }
+.nmr-k-huelle.an { background: #e6effd; border-color: #b5c9ea; }
+.nmr-k-huelle.an:hover:not(:has(.nmr-k:disabled)) { background: #dde9fc; border-color: #a3bce6; }
+.nmr-k { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; padding: 6px 2px 3px; border: 0; border-radius: 7px; background: transparent; color: var(--text); cursor: pointer; }
+.nmr-k svg { width: 27px; height: 27px; }
+.nmr-k span { font-size: 11.5px; line-height: 1.2; text-align: center; hyphens: manual; }
+.nmr-k:disabled { opacity: 0.36; cursor: default; }
+.nmr-k-pfeil { flex: none; display: grid; place-items: center; height: 13px; padding: 0; border: 0; border-top: 1px solid transparent; border-radius: 0 0 7px 7px; background: transparent; color: var(--text-3); cursor: pointer; }
+.nmr-k-pfeil svg { width: 13px; height: 13px; }
+.nmr-k-huelle:hover .nmr-k-pfeil:not(:disabled), .nmr-k-huelle.an .nmr-k-pfeil { border-top-color: rgb(20 40 80 / 0.12); }
+.nmr-k-pfeil:hover:not(:disabled), .nmr-k-huelle.offen .nmr-k-pfeil { background: rgb(20 40 80 / 0.1); color: var(--text); }
+.nmr-k-pfeil:disabled { opacity: 0.3; cursor: default; }
+/* der eine Knopf, der ins Laborbuch schreibt */
+.nmr-k-huelle.haupt { background: var(--akzent); border-color: var(--akzent); width: 84px; }
+.nmr-k-huelle.haupt:hover:not(:has(.nmr-k:disabled)) { background: var(--akzent-dunkel); border-color: var(--akzent-dunkel); }
+.nmr-k-huelle.haupt:has(.nmr-k:disabled) { background: #8f96a0; border-color: #8f96a0; }
+.nmr-k-huelle.haupt .nmr-k { color: #fff; }
+.nmr-k-huelle.haupt .nmr-k:disabled { opacity: 0.7; }
+.nmr-k-huelle.haupt .nmr-sym { color: #fff; }
+.nmr-k-huelle.haupt .nmr-sym .a { stroke: #9cc4ff; }
+/* Aufklappfeld mit den Einstellungen eines Knopfs */
+.nmr-aufklapp { position: fixed; z-index: 40; display: flex; flex-direction: column; gap: 9px; padding: 12px 13px 13px; background: #fff; border: 1px solid var(--linie-kraeftig); border-radius: 11px; box-shadow: 0 12px 32px rgb(20 30 45 / 0.18); font-size: 12.5px; }
+.nmr-aufklapp-titel { font-weight: 600; font-size: 13px; }
+.nmr-aufklapp-hinweis { margin: 0; color: var(--text-3); font-size: 11.5px; line-height: 1.45; }
+.nmr-aufklapp .nmr-zeile, .nmr-aufklapp .nmr-haken { margin: 0; }
+.nmr-wahl { display: flex; flex-wrap: wrap; gap: 4px; }
+.nmr-wahl button { flex: 1 1 auto; min-height: 28px; padding: 0 9px; border: 1px solid var(--linie); border-radius: 7px; background: #fff; font-size: 12px; white-space: nowrap; cursor: pointer; }
+.nmr-wahl button:hover { border-color: #c2c9d2; }
+.nmr-wahl button.an { background: var(--akzent); border-color: var(--akzent); color: #fff; font-weight: 600; }
+.nmr-feld { display: flex; flex-direction: column; gap: 4px; padding: 4px 6px; font-size: 11.5px; color: var(--text-3); }
+.nmr-feld select { min-width: 180px; height: 28px; border: 1px solid var(--linie); border-radius: 6px; background: #fff; padding: 0 6px; color: var(--text); }
+.nmr-band-regler { min-width: 130px; align-self: center; }
+.nmr-band-regler input { accent-color: var(--akzent); }
+.nmr-band-regler:has(input:disabled) { opacity: 0.45; }
+/* geladene Spektren unter Datei: an- und ausklicken (Wunsch vom 17.11.2026, wie im LC-MS-Programm) */
+.nmr-spektren { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; min-width: 130px; max-height: 72px; padding: 2px 1px; overflow-y: auto; }
+.nmr-spektrum-marke { display: flex; align-items: center; max-width: 230px; height: 26px; border: 1px solid var(--linie-kraeftig); border-radius: 13px; background: #fff; font-size: 12px; }
+.nmr-spektrum-marke.haupt { gap: 6px; padding: 0 11px 0 7px; font-weight: 600; }
+.nmr-spektrum-marke .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nmr-spektrum-marke.aus { background: #f3f5f7; border-style: dashed; color: var(--text-3); }
+.nmr-spektrum-marke.aus .nmr-punkt { opacity: 0.3; }
+.nmr-spektrum-marke.aus .name { text-decoration: line-through; }
+/* gemerkt, aber noch nicht geladen oder gerade nicht lesbar */
+.nmr-spektrum-marke.fehlt { border-style: dotted; color: var(--text-3); font-style: italic; }
+.nmr-spektrum-marke.fehlt .nmr-spektrum-schalter { cursor: default; }
+.nmr-spektrum-schalter { display: flex; align-items: center; gap: 6px; min-width: 0; height: 100%; padding: 0 3px 0 8px; border: 0; border-radius: 13px 0 0 13px; background: transparent; color: inherit; cursor: pointer; }
+.nmr-spektrum-weg { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-right: 3px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-3); cursor: pointer; }
+.nmr-spektrum-weg svg { width: 12px; height: 12px; stroke-width: 2.2; }
+.nmr-spektrum-weg:hover { background: #e3e7ed; color: var(--text); }
+.nmr-punkt { display: block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+/* Linienfarbe: Farbfelder im Band, Punkt am Hauptspektrum mit Farbwahl darunter */
+.nmr-farben { display: grid; grid-template-columns: repeat(3, 22px); gap: 7px; padding: 6px 6px; }
+.nmr-farbe { position: relative; width: 22px; height: 22px; padding: 0; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px var(--linie); cursor: pointer; overflow: hidden; }
+.nmr-farbe.an { box-shadow: 0 0 0 2px var(--text); }
+.nmr-farbe.eigene { background: conic-gradient(#c62828, #d9822b, #e0c020, #2e7d32, #1d4ed8, #7b3fa0, #c62828); }
+.nmr-farbe input, .nmr-punkt-wahl input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.nmr-punkt-wahl { position: relative; display: block; flex: none; width: 14px; height: 14px; cursor: pointer; }
+.nmr-punkt-wahl .nmr-punkt { width: 12px; height: 12px; margin: 1px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12); }
+
+/* Mitte: links die Listen (Integrale, Multipletts, Peaks) und darunter der Bericht, rechts das Spektrum */
+.nmr-mitte { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px 1fr; }
+.nmr-mitte.zweid { grid-template-columns: 1fr; } /* 2D-Ansicht: ohne Seitenleiste */
+.nmr-links { display: flex; flex-direction: column; min-height: 0; background: var(--leiste); border-right: 1px solid var(--linie); }
+/* Reiter der Listen mit Symbol und Anzahl (Rückmeldung vom 17.11.2026: „etwas plump dargestellt“) */
+.nmr-tafeln { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 8px 8px 7px; border-bottom: 1px solid var(--linie); }
+.nmr-tafeln button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px 5px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--text-2); font-size: 11.5px; cursor: pointer; }
+.nmr-tafeln button svg { width: 21px; height: 21px; }
+.nmr-tafeln button i { position: absolute; top: 3px; right: 7px; min-width: 17px; padding: 0 4px; border-radius: 8px; background: #dde2e8; color: var(--text-2); font-style: normal; font-size: 10px; font-weight: 600; line-height: 15px; font-variant-numeric: tabular-nums; text-align: center; }
+.nmr-tafeln button:hover { background: var(--leiste-hover); color: var(--text); }
+.nmr-tafeln button.an { background: var(--karte); border-color: var(--akzent-rand); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgb(20 24 32 / 0.06); }
+.nmr-tafeln button.an i { background: var(--akzent); color: #fff; }
+.nmr-tafel { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 10px 12px 14px; }
+.nmr-links h4 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); font-weight: 600; }
+/* Bericht: immer unten links (Wunsch vom 17.11.2026) */
+.nmr-bericht-feld { flex: none; display: flex; flex-direction: column; gap: 6px; max-height: 40%; padding: 8px 10px 10px; border-top: 1px solid var(--linie-kraeftig); background: #eceff3; }
+.nmr-bericht-kopf { flex: none; display: flex; align-items: center; gap: 6px; }
+.nmr-bericht-kopf > svg { width: 17px; height: 17px; }
+.nmr-bericht-kopf > b { flex: 1; font-size: 12.5px; }
+.nmr-bericht { min-height: 40px; overflow-y: auto; background: #fff; border: 1px solid var(--linie); border-radius: 7px; padding: 8px 10px; font-size: 12.5px; line-height: 1.5; user-select: text; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nmr-mit-symbol { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 11px 0 8px; border: 1px solid var(--akzent); border-radius: 7px; font-size: 12px; cursor: pointer; }
+.nmr-mit-symbol svg { width: 16px; height: 16px; color: #fff; }
+.nmr-mit-symbol svg .a { stroke: #9cc4ff; }
+.nmr-mit-symbol:disabled { opacity: 0.5; cursor: default; }
+
+/* Integral-Manager wie in MestReNova: gewähltes Integral mit Von, Bis, normiertem Wert */
+.nmr-im { margin-bottom: 12px; padding: 10px; border: 1px solid var(--linie); border-radius: 9px; background: var(--karte); }
+.nmr-im-kopf { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.nmr-im-kopf b { flex: 1; text-align: center; font-size: 12.5px; }
+.nmr-im-kopf button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--linie); border-radius: 6px; background: #fff; cursor: pointer; font-size: 15px; line-height: 1; color: var(--text-2); }
+.nmr-im-kopf button:hover:not(:disabled) { border-color: #c9cfd8; color: var(--text); }
+.nmr-im-kopf button:disabled { opacity: 0.4; cursor: default; }
+.nmr-im-kopf .nmr-im-weg:hover { background: #fdecec; color: #8a1c1c; border-color: #f0c9c9; }
+.nmr-im-kopf .nmr-im-weg svg { width: 15px; height: 15px; }
+.nmr-im-paar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.nmr-im-paar input { width: 100%; min-width: 0; box-sizing: border-box; }
+.nmr-im-werte { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 2px 0 10px; font-size: 12px; color: var(--text-2); }
+.nmr-im-werte b { text-align: right; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.nmr-weg { border: none; background: transparent; color: var(--text-3); cursor: pointer; border-radius: 4px; padding: 0 4px; visibility: hidden; }
+.nmr-weg:hover { background: var(--leiste-aktiv); color: var(--text); }
+.nmr-tabelle { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.nmr-tabelle td { padding: 4px 4px; border-bottom: 1px solid var(--linie-hell); }
+.nmr-tabelle td.zahl { text-align: right; white-space: nowrap; }
+.nmr-tabelle tr { cursor: default; }
+.nmr-tabelle tr:hover td { background: var(--leiste-hover); }
+.nmr-tabelle tr.gewaehlt td { background: #dbe9fc; }
+.nmr-tabelle tr.leise td { color: var(--text-3); }
+.nmr-tabelle b { color: var(--blau); font-weight: 600; }
+.nmr-bezug { color: #c62828; }
+/* Peakliste */
+.nmr-peaks { margin-bottom: 12px; font-size: 12px; user-select: none; }
+.nmr-peaks th { position: sticky; top: -10px; background: var(--leiste); padding: 3px 4px; text-align: left; font-weight: 600; font-size: 11px; color: var(--text-3); border-bottom: 1px solid var(--linie); }
+.nmr-peaks th.zahl { text-align: right; }
+.nmr-peaks td:first-child { color: var(--text-3); }
+.nmr-peaks tr { cursor: pointer; }
+.nmr-peaks td .nmr-weg { padding: 0 3px; }
+.nmr-peaks tr:hover .nmr-weg, .nmr-peaks tr.gewaehlt .nmr-weg { visibility: visible; }
+.nmr-knoepfe button.an { background: var(--leiste-aktiv); border-color: var(--akzent-rand); }
+.nmr-leer { color: var(--text-3); font-size: 12px; line-height: 1.5; margin: 4px 0; }
+
+.nmr-flaeche { position: relative; min-width: 0; min-height: 0; display: flex; background: var(--karte); }
+.nmr-spalte { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.nmr-huelle { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+/* Phase von Hand: Leiste über dem Spektrum mit den Reglern, Hilfe und Fertig/Abbrechen */
+.nmr-phase-leiste { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; padding: 6px 12px; background: #fdf3f3; border-bottom: 1px solid #f0d4d4; font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.nmr-phase-leiste > b { color: #8a1c1c; }
+.nmr-phase-leiste span b { color: var(--text); }
+.nmr-phase-leiste small { color: var(--text-3); font-size: 11.5px; flex: 1; min-width: 200px; }
+.nmr-phase-leiste button { min-height: 28px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--linie); background: #fff; cursor: pointer; }
+.nmr-phase-leiste button:hover:not(.nmr-haupt) { background: #fafafb; border-color: #cfd4db; }
+.nmr-phase-leiste .nmr-zeile { width: 190px; margin: 0; }
+.nmr-huelle canvas { position: absolute; inset: 0; display: block; cursor: crosshair; touch-action: none; }
+.nmr-huelle canvas.werkzeug-phase { cursor: ns-resize; }
+/* eigene Zeiger mit Zeichen (Rückmeldung vom 11.11.2026: col-resize und cell waren nicht eindeutig): Fadenkreuz mit Lupe, ∫,
+   Schwelle, Zielkreis oder Maß */
+.nmr-huelle canvas.werkzeug-zoom { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M9 1v16M1 9h16' stroke='white' stroke-width='3'/%3E%3Cpath d='M9 1v16M1 9h16' stroke='%232b2f36' stroke-width='1.3'/%3E%3Ccircle cx='20.5' cy='20.5' r='4.3' stroke='white' stroke-width='3.8'/%3E%3Cpath d='M23.8 23.8 27.5 27.5' stroke='white' stroke-width='3.8'/%3E%3Ccircle cx='20.5' cy='20.5' r='4.3' stroke='%232b2f36' stroke-width='1.6'/%3E%3Cpath d='M23.8 23.8 27.5 27.5' stroke='%232b2f36' stroke-width='1.9'/%3E%3C/g%3E%3C/svg%3E") 9 9, crosshair; }
+.nmr-huelle canvas.werkzeug-integral { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M9 1v16M1 9h16' stroke='white' stroke-width='3'/%3E%3Cpath d='M9 1v16M1 9h16' stroke='%231f5fbf' stroke-width='1.3'/%3E%3Cpath d='M24 13c-2-1.3-3.4-.4-3.4 2.4v6.2c0 2.8-1.4 3.7-3.4 2.4' stroke='white' stroke-width='3.6'/%3E%3Cpath d='M24 13c-2-1.3-3.4-.4-3.4 2.4v6.2c0 2.8-1.4 3.7-3.4 2.4' stroke='%231f5fbf' stroke-width='1.8'/%3E%3C/g%3E%3C/svg%3E") 9 9, crosshair; }
+.nmr-huelle canvas.werkzeug-schwelle { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='28'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 1v16M1 9h16' stroke='white' stroke-width='3'/%3E%3Cpath d='M9 1v16M1 9h16' stroke='%23c62828' stroke-width='1.3'/%3E%3Cpath d='M14 26h3l3-11 3 11h3M14 20h14' stroke='white' stroke-width='3.6'/%3E%3Cpath d='M14 26h3l3-11 3 11h3' stroke='%23c62828' stroke-width='1.8'/%3E%3Cpath d='M14 20h14' stroke='%23c62828' stroke-width='1.4' stroke-dasharray='2 2'/%3E%3C/g%3E%3C/svg%3E") 9 9, crosshair; }
+.nmr-huelle canvas.werkzeug-einzeln { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M9 1v16M1 9h16' stroke='white' stroke-width='3'/%3E%3Cpath d='M9 1v16M1 9h16' stroke='%23c62828' stroke-width='1.3'/%3E%3Ccircle cx='21.5' cy='21.5' r='4.6' stroke='white' stroke-width='3.8'/%3E%3Ccircle cx='21.5' cy='21.5' r='4.6' stroke='%23c62828' stroke-width='1.7'/%3E%3Ccircle cx='21.5' cy='21.5' r='1.2' fill='%23c62828'/%3E%3C/g%3E%3C/svg%3E") 9 9, crosshair; }
+.nmr-huelle canvas.werkzeug-abstand { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='30'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 1v16M1 9h16' stroke='white' stroke-width='3'/%3E%3Cpath d='M9 1v16M1 9h16' stroke='%230e7490' stroke-width='1.3'/%3E%3Cpath d='M15 23h14M18 20l-3 3 3 3M26 20l3 3-3 3' stroke='white' stroke-width='3.8'/%3E%3Cpath d='M15 23h14M18 20l-3 3 3 3M26 20l3 3-3 3' stroke='%230e7490' stroke-width='1.8'/%3E%3C/g%3E%3C/svg%3E") 9 9, crosshair; }
+.nmr-huelle canvas.werkzeug-referenz { cursor: pointer; }
+.nmr-huelle canvas.am-rand, .nmr-huelle canvas.zieht { cursor: ew-resize; }
+.nmr-huelle canvas.senkrecht { cursor: ns-resize; }
+.nmr-huelle canvas.ueber-ziel { cursor: pointer; }
+.nmr-huelle canvas.schiebt { cursor: grabbing; }
+
+/* Felder und Regler (Listen links, Aufklappfelder) */
+.nmr-zeile { display: flex; flex-direction: column; gap: 3px; margin-bottom: 9px; font-size: 12px; color: var(--text-2); }
+.nmr-regler input[type='range'] { width: 100%; accent-color: #2f6fed; }
+.nmr-zeile input:not([type='range']), .nmr-zeile select { height: 28px; border: 1px solid var(--linie); border-radius: 6px; background: #fff; padding: 0 8px; color: var(--text); font-variant-numeric: tabular-nums; }
+.nmr-zeile input:focus, .nmr-zeile select:focus { outline: 2px solid #2f6fed; outline-offset: -1px; }
+.nmr-zeile.regler span { display: flex; justify-content: space-between; gap: 8px; }
+.nmr-haken { display: flex; align-items: center; gap: 6px; margin: 14px 0 4px; font-size: 12px; color: var(--text-2); cursor: pointer; }
+.nmr-zeile.regler b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.nmr-zeile input[type='range'] { width: 100%; accent-color: var(--akzent); }
+.nmr-knoepfe { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.nmr-aufklapp .nmr-knoepfe { margin-top: 0; }
+.nmr-knoepfe button, .nmr-frage button { min-height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--linie); background: #fff; cursor: pointer; }
+.nmr-knoepfe button:hover:not(:disabled), .nmr-frage button:hover { background: #fafafb; border-color: #cfd4db; }
+.nmr-haupt { background: var(--akzent) !important; color: #fff; border-color: var(--akzent) !important; font-weight: 600; }
+.nmr-haupt:hover:not(:disabled) { background: var(--akzent-dunkel) !important; }
+.nmr-knoepfe button:disabled { opacity: 0.5; cursor: default; }
+
+/* Fußzeile: Werkzeug, Ablesung, Meldung, Tasten */
+.nmr-status { flex: none; display: flex; align-items: center; gap: 14px; padding: 4px 10px 4px 12px; min-height: 30px; background: var(--karte); border-top: 1px solid var(--linie); font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.nmr-status > span { white-space: nowrap; }
+.nmr-werkzeug-name { padding: 1px 9px; border-radius: 10px; background: var(--leiste-aktiv); color: var(--text); font-weight: 600; }
+.nmr-abstand { color: #0e7490; font-weight: 600; }
+.nmr-meldung { margin-left: auto; min-width: 0; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nmr-meldung.neu { color: var(--text); }
+.nmr-tasten-knopf { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px 0 6px; border: 1px solid var(--linie); border-radius: 6px; background: #fff; color: var(--text-2); font-size: 11.5px; cursor: pointer; }
+.nmr-tasten-knopf svg { width: 15px; height: 15px; }
+.nmr-tasten-knopf:hover, .nmr-tasten-knopf.an { border-color: #c2c9d2; color: var(--text); }
+.nmr-tasten { display: grid; margin: 0; max-height: 78vh; overflow-y: auto; font-size: 12px; }
+.nmr-tasten div { display: grid; grid-template-columns: 158px 1fr; gap: 10px; padding: 2px 0; border-bottom: 1px solid var(--linie-hell); }
+.nmr-tasten div:last-child { border-bottom: none; }
+.nmr-tasten dt { font-weight: 600; }
+.nmr-tasten dd { margin: 0; color: var(--text-2); }
+/* Liste am Info-Knopf oben rechts: Tasten als kleine Tastenkappen */
+.nmr-info-liste { display: flex; flex-direction: column; gap: 9px; }
+.nmr-info-liste .nmr-tasten div { grid-template-columns: 172px 1fr; align-items: baseline; padding: 3px 0; }
+.nmr-info-liste kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--linie-kraeftig); border-bottom-width: 2px; border-radius: 5px; background: #f6f7f9; color: var(--text); font: 600 11.5px/1.5 inherit; font-family: inherit; white-space: nowrap; }
+
+/* Menü der rechten Maustaste und Eingabe */
+.nmr-menue { position: fixed; z-index: 45; min-width: 210px; padding: 4px; background: #fff; border: 1px solid var(--linie-kraeftig); border-radius: 9px; box-shadow: 0 8px 24px rgba(20, 30, 45, 0.16); display: flex; flex-direction: column; font-size: 13px; font-weight: 400; }
+.nmr-menue > button { display: flex; align-items: center; gap: 9px; text-align: left; border: none; background: transparent; padding: 6px 12px 6px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.nmr-menue-sym { flex: none; display: grid; place-items: center; width: 18px; height: 18px; }
+.nmr-menue-sym svg { width: 17px; height: 17px; }
+.nmr-menue > button:hover:not(:disabled) { background: var(--leiste-hover); }
+.nmr-menue > button:disabled { opacity: 0.4; cursor: default; }
+.nmr-menue hr { width: auto; margin: 3px 6px; border: 0; border-top: 1px solid var(--linie-hell); }
+.nmr-menue-kopf { max-width: 260px; padding: 5px 10px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; color: var(--text-3); }
+.nmr-menue-arten { display: flex; flex-wrap: wrap; gap: 3px; padding: 4px 8px 6px; border-bottom: 1px solid var(--linie-hell); margin-bottom: 3px; }
+.nmr-menue-arten button { min-width: 30px; height: 24px; padding: 0 6px; border: 1px solid var(--linie); border-radius: 5px; background: #fff; cursor: pointer; font-size: 12px; }
+.nmr-menue-arten button.an { background: var(--akzent); color: #fff; border-color: var(--akzent); }
+.nmr-frage { position: fixed; z-index: 30; left: 50%; top: 22%; transform: translateX(-50%); width: 380px; padding: 16px; background: #fff; border: 1px solid var(--linie); border-radius: 12px; box-shadow: 0 16px 40px rgba(20, 30, 45, 0.2); display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.nmr-frage label { width: 100%; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-2); }
+.nmr-frage .nmr-im-paar { width: 100%; }
+.nmr-frage-titel { width: 100%; font-weight: 600; font-size: 14px; }
+.nmr-frage input[readonly] { background: var(--leiste); color: var(--text-2); }
+/* Lösungsmittel zum Referenzieren (Fulmer et al. 2010): Name, dahinter die Signale zum Anklicken */
+.nmr-lm-liste { width: 100%; max-height: 220px; overflow-y: auto; border: 1px solid var(--linie); border-radius: 8px; }
+.nmr-lm { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-bottom: 1px solid var(--linie-hell); font-size: 12.5px; }
+.nmr-lm:last-child { border-bottom: none; }
+.nmr-lm span { flex: 1; color: var(--text-2); }
+.nmr-lm button { min-width: 48px; height: 24px; padding: 0 6px; border: 1px solid var(--linie); border-radius: 6px; background: #fff; cursor: pointer; font-variant-numeric: tabular-nums; }
+.nmr-lm button:hover { border-color: #c9cfd8; }
+.nmr-lm button.an { background: var(--akzent); border-color: var(--akzent); color: #fff; }
+.nmr-lm button { display: inline-flex; align-items: baseline; gap: 4px; }
+.nmr-lm button small { font-size: 10.5px; color: var(--text-3); }
+.nmr-lm button.an small { color: rgba(255, 255, 255, 0.8); }
+.nmr-lm button i { font-style: normal; font-size: 11px; color: var(--text-2); }
+.nmr-lm button.wasser { border-style: dashed; }
+.nmr-lm button.an i { color: #fff; }
+/* Zahl der H direkt im Menü am Integral */
+.nmr-menue-h { display: flex; align-items: center; gap: 6px; padding: 5px 8px 6px 10px; border-bottom: 1px solid var(--linie-hell); margin-bottom: 3px; }
+.nmr-menue-h label { flex: 1; display: flex; align-items: center; gap: 8px; }
+.nmr-menue-h input { width: 64px; height: 26px; padding: 0 6px; border: 1px solid var(--linie); border-radius: 6px; font-variant-numeric: tabular-nums; }
+.nmr-menue-h input:focus { outline: 2px solid #2f6fed; outline-offset: 0; }
+.nmr-menue-h button { height: 26px; min-width: 28px; border: 1px solid var(--linie); border-radius: 6px; background: #fff; cursor: pointer; }
+.nmr-menue-h button:hover { border-color: #c9cfd8; }
+.nmr-frage input { height: 32px; border: 1px solid var(--linie); border-radius: 7px; padding: 0 10px; font-size: 14px; }
+.nmr-frage input:focus { outline: 2px solid #2f6fed; outline-offset: -1px; }
+
+/* Spektrum hinzufügen (SpektrumWahl.tsx) */
+.nmr-dialog-huelle { position: fixed; inset: 0; z-index: 35; display: grid; place-items: start center; padding-top: 8vh; background: rgb(20 28 40 / 0.28); }
+.nmr-dialog { width: min(640px, 92vw); max-height: 80vh; display: flex; flex-direction: column; overflow: hidden; background: #fff; border-radius: 14px; box-shadow: 0 24px 60px rgb(20 30 45 / 0.3); }
+.nmr-dialog-kopf { flex: none; display: flex; align-items: center; gap: 9px; padding: 12px 12px 10px 16px; }
+.nmr-dialog-kopf b { flex: 1; font-size: 15px; }
+.nmr-suchfeld { flex: none; display: flex; align-items: center; gap: 8px; height: 36px; margin: 0 16px 6px; padding: 0 10px; border: 1px solid #cbd2db; border-radius: 9px; }
+.nmr-suchfeld:focus-within { outline: 2px solid #2f6fed; outline-offset: -1px; }
+.nmr-suchfeld svg { width: 17px; height: 17px; color: var(--text-3); }
+.nmr-suchfeld input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 13.5px; }
+.nmr-dialog-liste { flex: 1; min-height: 140px; overflow-y: auto; padding: 0 10px 10px 16px; }
+.nmr-dialog-liste h4 { margin: 12px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); font-weight: 600; }
+.nmr-dialog-liste ul { list-style: none; margin: 0; padding: 0; }
+.nmr-dialog-liste li button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 3px 8px 3px 6px; border: 0; border-radius: 8px; background: transparent; text-align: left; font-size: 13px; cursor: pointer; }
+.nmr-dialog-liste li button:hover:not(:disabled) { background: #eef2f7; }
+.nmr-wahl-zeichen { flex: none; display: grid; }
+.nmr-wahl-zeichen svg { width: 21px; height: 21px; }
+.nmr-wahl-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.nmr-dialog-liste small { flex: none; color: var(--text-3); font-size: 11.5px; }
+.nmr-dialog-liste small.fehler { display: block; color: #b3261e; }
+.nmr-wahl-stand { flex: none; padding: 2px 10px; border: 1px solid var(--linie-kraeftig); border-radius: 11px; background: #fff; color: var(--text-2); font-size: 11.5px; }
+.nmr-dialog-liste li button:hover:not(:disabled) .nmr-wahl-stand { background: var(--akzent); border-color: var(--akzent); color: #fff; }
+.nmr-dialog-liste li.dabei button { cursor: default; color: var(--text-3); }
+.nmr-dialog-liste li.dabei .nmr-wahl-zeichen svg { color: #1e7a34; }
+.nmr-dialog-liste li.dabei .nmr-wahl-stand { background: #e7f4ea; border-color: #bfe0c6; color: #1e6b2e; }
+.nmr-dialog-fuss { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 16px 12px; border-top: 1px solid var(--linie); background: #f7f8fa; }
+.nmr-dialog-fuss small { flex: 1; color: var(--text-3); font-size: 11.5px; line-height: 1.4; }
+.nmr-dialog-fuss button { min-height: 30px; padding: 0 18px; border: 1px solid var(--akzent); border-radius: 7px; cursor: pointer; }
+
+/* Hinweise beim Darüberfahren, wie in der Laborbuch-App (GlobaleTipps.tsx); die erste Zeile ist der Name des Knopfs */
+.tipp-text { position: fixed; z-index: 50; max-width: 320px; padding: 8px 11px; border-radius: 8px; background: #23202a; color: #f4f2f7; font-size: 12px; font-weight: 400; font-style: normal; line-height: 1.45; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); pointer-events: none; white-space: normal; text-align: left; }
+.lb-tipp { z-index: 120; display: flex; align-items: baseline; gap: 14px; max-width: 330px; padding: 7px 10px; }
+.lb-tipp.oben { transform: translateY(-100%); }
+.lb-tipp-text { white-space: pre-line; }
+.lb-tipp-text b { font-weight: 600; color: #fff; }
+.lb-tipp-kuerzel { flex: none; align-self: flex-start; margin-left: auto; padding: 0 5px; border: 1px solid rgba(244, 242, 247, 0.3); border-radius: 4px; color: rgba(244, 242, 247, 0.8); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Verbindungen nur zur App selbst. wasm-unsafe-eval und blob-Worker braucht der Molekülzeichner (Indigo als WASM). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' lbdatei: data: blob:; font-src 'self' data:; connect-src 'self' ws: lbdatei:">
+  <title>Laborbuch</title>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module" src="./src/main.tsx"></script>
+</body>
+</html>

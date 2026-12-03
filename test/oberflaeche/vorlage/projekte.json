@@ -1,0 +1,7 @@
+{
+  "person": "Testperson",
+  "ordner": "Laborbuch",
+  "letzteNummer": 202,
+  "projekte": [{ "name": "Beispiel", "farbe": "#3b6ea5" }],
+  "filter": "Alle"
+}

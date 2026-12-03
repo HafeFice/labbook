@@ -1,0 +1,15 @@
+node_modules/
+out/
+dist/
+# gebaut von scripts/anschluss.mjs
+resources/anschluss/
+*.log
+.DS_Store
+# Labordaten gehören nie ins Repository, sie bleiben in der Nextcloud
+Laborbuch/
+*.mnova
+*.cdx
+# das erfundene Beispielschema gehört dazu (sonst fehlt es in jedem Bau aus einem frischen Klon, Durchsicht vom 17.11.2026)
+!resources/beispiel/Schema.cdx
+# erzeugt von scripts/drittlizenzen.mjs vor jedem Installer
+resources/lizenzen/

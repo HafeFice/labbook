@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use Labbook in your work, please cite it as below."
+title: "Labbook (Laborbuch): an electronic lab notebook for synthetic chemistry with an optional AI assistant"
+type: software
+authors:
+  - family-names: Trunschke
+    given-names: Sebastian
+    affiliation: "Technische Universität Berlin"
+license: MIT
+repository-code: "https://github.com/HafeFice/labbook"
+keywords:
+  - electronic lab notebook
+  - synthetic chemistry
+  - stoichiometry
+  - NMR
+  - LC-MS
+  - Model Context Protocol
+version: "1.0.0"
+date-released: "2026-12-02"

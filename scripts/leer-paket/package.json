@@ -1,0 +1,6 @@
+{
+  "name": "leer-paket",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Platzhalter: ersetzt Pakete, die @huggingface/transformers nur unter Node braucht (onnxruntime-node, sharp); die App nutzt die Fassung für den Browser"
+}

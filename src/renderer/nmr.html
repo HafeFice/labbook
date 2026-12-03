@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Laborbuch NMR: keine Verbindung nach außen, nur die App selbst -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws:">
+  <title>Laborbuch NMR</title>
+</head>
+<body>
+  <div id="nmr"></div>
+  <script type="module" src="./src/nmr/main.tsx"></script>
+</body>
+</html>
