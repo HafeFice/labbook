@@ -1,6 +1,6 @@
 import MarkdownIt from 'markdown-it'
 import DOMPurify from 'dompurify'
-// mit Endung wie in format.ts (handy/web/eintrag.ts bindet diese Datei auch ein)
+// mit Endung wie in format.ts (auch direkt in Node ladbar)
 import { t } from '../../shared/sprache.ts'
 
 // HTML im Text ist erlaubt, damit <sup>, <sub> und <u> aus der Formatierleiste wie in Obsidian erscheinen. Was

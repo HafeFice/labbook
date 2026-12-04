@@ -1,4 +1,4 @@
-// mit Endung, weil handy/web/daten.ts diese Datei auch in Node lädt (test/handyDaten.test.ts)
+// mit Endung, damit diese Datei auch direkt in Node geladen werden kann
 import { sprache } from '../../shared/sprache.ts'
 
 export function heute(d = new Date()): string {

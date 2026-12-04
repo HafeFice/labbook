@@ -6,6 +6,7 @@ authors:
   - family-names: Trunschke
     given-names: Sebastian
     affiliation: "Technische Universität Berlin"
+    orcid: "https://orcid.org/0009-0007-2810-8696"
 license: MIT
 repository-code: "https://github.com/HafeFice/labbook"
 keywords:
