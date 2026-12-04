@@ -574,6 +574,44 @@ app.whenReady().then(async () => {
       ]).popup({ ...(fenster ? { window: fenster } : {}), callback: () => setTimeout(() => !gewaehlt && fertig(null), 300) })
     })
   )
+  // Bilder im Eintrag, Rechtsklick auf Kachel oder großes Bild (Wunsch vom 04.12.2026): das Menü meldet nur die Wahl,
+  // Zeichnen (wie angezeigt) und Lesen macht die Oberfläche. mitOriginal: das Bild hat Beschriftung, Ausschnitt oder
+  // Drehung, dann gibt es zusätzlich die unveränderte Datei. Zum Testen ohne Menü und Dialog: nur mit markiertem
+  // Testordner, LABORBUCH_TEST_MENUE (die Wahl) und LABORBUCH_PPT_ZIEL (ein Ordner) wie beim PowerPoint-Export
+  const imTestordner = () => !!(vault && process.env.LABORBUCH_VAULT && existsSync(join(vault, '.laborbuch-testvault')))
+  ipcMain.handle('laborbuch:bildMenue', (e, mitOriginal: unknown) =>
+    new Promise((fertig) => {
+      const test = process.env.LABORBUCH_TEST_MENUE
+      if (test && imTestordner()) return fertig(['kopieren', 'speichern', 'original'].includes(test) ? test : null)
+      const fenster = BrowserWindow.fromWebContents(e.sender)
+      let gewaehlt = false
+      const nimm = (wahl: string) => () => ((gewaehlt = true), fertig(wahl))
+      Menu.buildFromTemplate([
+        { label: t('Bild kopieren'), click: nimm('kopieren') },
+        { label: t('Bild speichern unter …'), click: nimm('speichern') },
+        ...(mitOriginal === true ? [{ label: t('Originaldatei speichern unter …'), click: nimm('original') }] : [])
+      ]).popup({ ...(fenster ? { window: fenster } : {}), callback: () => setTimeout(() => !gewaehlt && fertig(null), 300) })
+    })
+  )
+  ipcMain.handle('laborbuch:bildSpeichernUnter', async (e, name: unknown, daten: unknown) => {
+    if (typeof name !== 'string' || !(daten instanceof Uint8Array) || daten.length > 200 * 1024 * 1024) return { fehler: t('Ungültige Daten.') }
+    const sauber = basename(name).replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').trim() || 'Bild.png'
+    let ziel: string
+    if (process.env.LABORBUCH_PPT_ZIEL && imTestordner()) ziel = join(process.env.LABORBUCH_PPT_ZIEL, sauber)
+    else {
+      const fenster = BrowserWindow.fromWebContents(e.sender)
+      const optionen = { defaultPath: join(app.getPath('downloads'), sauber), filters: [{ name: t('Bild'), extensions: [extname(sauber).slice(1).toLowerCase() || 'png'] }] }
+      const r = fenster ? await dialog.showSaveDialog(fenster, optionen) : await dialog.showSaveDialog(optionen)
+      if (r.canceled || !r.filePath) return null
+      ziel = r.filePath
+    }
+    try {
+      writeFileSync(ziel, daten)
+      return { gespeichert: ziel }
+    } catch (x) {
+      return { fehler: t('Speichern ging nicht: {grund}', { grund: x instanceof Error ? x.message : String(x) }) }
+    }
+  })
   ipcMain.handle('laborbuch:bildAusZwischenablage', async () => {
     try {
       for (const eintrag of await clipboard.read()) {

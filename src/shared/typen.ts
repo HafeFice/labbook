@@ -391,6 +391,9 @@ export type Api = {
   // Ansatz (Buchstabe) mit seiner Beschreibung und seinen Bildern entfernen; beides kommt in den Papierkorb des Laborbuchs
   ansatzEntfernen(ordner: string, stempel: Stempel, ansatz: string): Promise<AnsatzWegAntwort>
   bildKopieren(daten: Uint8Array): Promise<{ fehler: string } | null> // PNG in die Zwischenablage
+  // Rechtsklick auf ein Bild im Eintrag: Menü, gibt die Wahl zurück; mitOriginal bietet zusätzlich die unveränderte Datei
+  bildMenue(mitOriginal: boolean): Promise<'kopieren' | 'speichern' | 'original' | null>
+  bildSpeichernUnter(name: string, daten: Uint8Array): Promise<{ gespeichert: string } | { fehler: string } | null> // Dialog „Speichern unter“
   // Bild im Chat (Adresse lbdatei: oder data:): in die Zwischenablage; Rechtsklick-Menü mit Kopieren und Speichern unter
   chatBildKopieren(src: string): Promise<{ fehler: string } | null>
   chatBildMenue(src: string): Promise<{ kopiert: true } | { gespeichert: string } | { fehler: string } | null>

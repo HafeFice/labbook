@@ -186,6 +186,34 @@ async function kopiere(pfad: string, angaben: BildAngaben): Promise<string> {
   }
 }
 
+// Rechtsklick auf ein Bild, als Kachel oder groß (Wunsch vom 04.12.2026): kopieren oder speichern. Mit Beschriftung,
+// Ausschnitt oder Drehung wird so gespeichert, wie es zu sehen ist (PNG), und das Menü bietet zusätzlich die unveränderte
+// Datei; ohne Änderungen wird die Datei selbst gespeichert. Gibt die Meldung zurück ('' ohne Wahl oder bei Abbruch).
+const veraendert = (a: BildAngaben) => !!a.ausschnitt || a.drehung !== 0 || a.beschriftungen.length > 0
+async function bildMenue(pfad: string, name: string, angaben: BildAngaben): Promise<string> {
+  const anders = veraendert(angaben)
+  const wahl = await api.bildMenue(anders)
+  if (!wahl) return ''
+  if (wahl === 'kopieren') return kopiere(pfad, angaben)
+  try {
+    let r: { gespeichert: string } | { fehler: string } | null
+    if (wahl === 'speichern' && anders) {
+      const c = await zeichneBild(pfad, angaben)
+      if (typeof c === 'string') return c
+      const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'))
+      if (!blob) return t('Das Bild ließ sich nicht zeichnen.')
+      r = await api.bildSpeichernUnter(name.replace(/\.[^.]+$/, '') + '.png', new Uint8Array(await blob.arrayBuffer()))
+    } else {
+      const b = await api.bildLesen(pfad)
+      if ('fehler' in b) return b.fehler
+      r = await api.bildSpeichernUnter(name, new Uint8Array(b.daten))
+    }
+    return !r ? '' : 'fehler' in r ? r.fehler : t('Gespeichert unter {pfad}', { pfad: r.gespeichert })
+  } catch (x) {
+    return t('Speichern ging nicht: {grund}', { grund: x instanceof Error ? x.message : String(x) })
+  }
+}
+
 // Bilder eines Eintrags für den PDF-Export, so wie sie in der App zu sehen sind (als JPEG, längste Seite 1400 px), in
 // derselben Reihenfolge (bis 02.11.2026 nach Dateinamen). Ohne die übertragenen Originalfolien: die stehen ohnehin als
 // Inhalt im Eintrag.
@@ -489,6 +517,7 @@ export function Bilder({ ordner, felder, aendern, ablegen, ansatz = 0, fuerAlle 
               angaben={angabenVon(felder, b.pfad)}
               oeffnen={(schneiden) => setOffen({ i, schneiden })}
               kopieren={async () => setMeldung(await kopiere(vaultPfad(b.pfad), angabenVon(felder, b.pfad)))}
+              menue={() => void bildMenue(vaultPfad(b.pfad), b.name, angabenVon(felder, b.pfad)).then((m) => m && setMeldung(m))}
               bearbeitbar={!!aendern}
               entfernen={aendern && ablegen ? () => void entferne(b) : null}
               unterschreiben={aendern ? (u) => speichereAngaben(b.pfad, { ...angabenVon(felder, b.pfad), unterschrift: u || undefined }, t('Unterschrift')) : null}
@@ -540,8 +569,8 @@ export function Bilder({ ordner, felder, aendern, ablegen, ansatz = 0, fuerAlle 
 // Kachel: Klick vergrößert; beim Darüberfahren Kopieren und Zuschneiden direkt hier (Wunsch)
 // ziehen: Reihenfolge per Ziehen (nur beim Bearbeiten); seite: hier fiele die gezogene Kachel hin
 type Ziehen = { start: () => void; ueber: (dahinter: boolean) => void; fallen: () => void; ende: () => void; seite: 'links' | 'rechts' | null; gezogen: boolean }
-function Kachel(props: { url: string; name: string; angaben: BildAngaben; oeffnen: (schneiden: boolean) => void; kopieren: () => void; bearbeitbar: boolean; entfernen: (() => void) | null; unterschreiben: ((u: string) => void) | null; ziehen: Ziehen | null; zuAnsatz?: { nummern: string[]; aktuell: number; setze: (k: number) => void } | null }) {
-  const { url, name, angaben, oeffnen, kopieren, bearbeitbar, entfernen, unterschreiben, ziehen } = props
+function Kachel(props: { url: string; name: string; angaben: BildAngaben; oeffnen: (schneiden: boolean) => void; kopieren: () => void; menue: () => void; bearbeitbar: boolean; entfernen: (() => void) | null; unterschreiben: ((u: string) => void) | null; ziehen: Ziehen | null; zuAnsatz?: { nummern: string[]; aktuell: number; setze: (k: number) => void } | null }) {
+  const { url, name, angaben, oeffnen, kopieren, menue, bearbeitbar, entfernen, unterschreiben, ziehen } = props
   const m = useMasse(url)
   // Entfernen mit Rückfrage: erst fragt der Knopf, nach 4 s vergisst er die Frage wieder
   const [fragt, setFragt] = useState(false)
@@ -586,6 +615,11 @@ function Kachel(props: { url: string; name: string; angaben: BildAngaben; oeffne
           : undefined
       }
       onDragEnd={ziehen?.ende}
+      onContextMenu={(e) => {
+        if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return
+        e.preventDefault()
+        menue()
+      }}
     >
       <button
         type="button"
@@ -1186,6 +1220,11 @@ function BildAnsicht(props: {
             onPointerDown: runterAufFlaeche,
             onPointerMove: bewegen,
             onPointerUp: loslassen,
+            onContextMenu: (e) => {
+              if (schneiden || bearbeite !== null) return
+              e.preventDefault()
+              void bildMenue(pfad, name, angabenJetzt()).then((m) => m && setMeldung(m))
+            },
             onDoubleClick: (e) => {
               // nicht, wenn eben ein vorhandener Text geöffnet wurde (dessen Doppelklick landet hier)
               if (performance.now() - textGeoeffnet.current < 700) return

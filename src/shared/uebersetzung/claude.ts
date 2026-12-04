@@ -294,6 +294,9 @@ export const claude: Record<string, string> = {
   'Groß zeigen': 'Show large',
   'Bild': 'Image',
   'Bild speichern unter …': 'Save image as …',
+  'Originaldatei speichern unter …': 'Save original file as …',
+  'Gespeichert unter {pfad}': 'Saved as {pfad}',
+  'Speichern ging nicht: {grund}': 'Saving failed: {grund}',
   '{name} liegt hier nicht mehr': '{name} is no longer here',
   'Claude arbeitet im anderen Gespräch': 'Claude is working in the other chat',
 

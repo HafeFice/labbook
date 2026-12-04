@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 (2026-12-04)
+
+- Images in an entry: right-click a thumbnail or the enlarged image to copy it or save it. Images with labels, a crop
+  or a rotation are saved as shown (PNG), and the menu then also offers the unchanged original file.
+- CITATION.cff now includes the author's ORCID iD.
+
 ## 1.0.0 (2026-12-02)
 
 First public release.
