@@ -5,6 +5,12 @@ a stoichiometry table that calculates amounts as you type, a description with im
 literature. Entries are plain Markdown files with a YAML header in a folder you choose, so they stay readable without
 the app and can be synced with OneDrive, Nextcloud or any other file sync.
 
+![Planning a reaction in the stoichiometry table, then stacking and reordering LC-MS runs](docs/bilder/demo.gif)
+
+[![Full demo, 1:32, with sound: stoichiometry, parallel runs, overview, NMR, LC-MS and Claude](docs/bilder/demo_video.png)](docs/bilder/demo.mp4)
+
+*Full demo (MP4, 1:32, with sound): click the picture. All entries, spectra and runs in the demo are invented.*
+
 An AI assistant (Claude, by Anthropic) can be connected through Claude Code. It is optional; everything else works
 without it and without any network connection.
 
