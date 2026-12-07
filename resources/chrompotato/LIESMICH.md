@@ -8,3 +8,6 @@ Name und Aussehen sollen später zur Laborbuch-App passen (Plan vom 25.10.2026).
 
 Änderungen für die App in 2.3.3 (07.12.2026): Runs lassen sich links und in der Legende per Ziehen umsortieren; die
 Reihenfolge gilt für die Spuren, gestapelt von oben nach unten, und lässt sich rückgängig machen.
+
+Seit 1.2.2 der App (07.12.2026): Das Ziehen in der Legende ist animiert (die übrigen Zeilen rutschen auf ihren neuen
+Platz, Esc bricht ab), die Runs links gleiten nach dem Umsortieren an ihren neuen Platz.

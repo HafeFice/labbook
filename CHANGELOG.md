@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.2 (2026-12-07)
+
+- LC-MS window: dragging in the legend is now animated. The grabbed run follows the pointer, the other rows (traces
+  and TIC alike) slide to the places they will take, and on release the run glides into its gap; Esc cancels. The
+  runs in the list on the left also slide to their new places.
+- Reaction schemes: generic structures with a residue R or an attachment point are no longer taken into the
+  stoichiometry table or the product list. Before, the generic product of a series appeared as an extra product named
+  after its partial formula.
+- Guide for Claude: for a series with many samples, save one overview figure instead of figures per sample.
+
 ## 1.2.1 (2026-12-07)
 
 - Chat: after a safeguards stop, "Rephrase" now turns the question above into an edit field instead of opening a new

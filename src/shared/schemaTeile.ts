@@ -138,6 +138,9 @@ export async function teileMitSchritten(ket: string, teile: SchemaTeil[], formel
   })
 }
 
+// Struktur mit Rest R, Pseudoatom oder Anknüpfungspunkt (Ketcher und Indigo schreiben dafür * oder [*:1])
+export const istAllgemein = (smiles: string) => smiles.includes('*')
+
 // ap: Pfad des Ansatzes; produktBasis: STxxx bei einem Ansatz, sonst STxxx-A usw.
 export function aenderungenAusSchema(ap: Pfad, ansatz: Roh, teile: SchemaTeil[], produktBasis: string, schluessel?: Map<string, string>): Aenderung[] {
   const aenderungen: Aenderung[] = []
@@ -170,7 +173,10 @@ export function aenderungenAusSchema(ap: Pfad, ansatz: Roh, teile: SchemaTeil[],
     if (zeile.mw !== undefined && zeile.mw !== '') return
     aenderungen.push({ art: 'setze', pfad: [...pfad, 'mw'], wert: t.mw }, { art: 'setze', pfad: [...pfad, 'herkunft', 'mw'], wert: 'ketcher' })
   }
-  for (const t of teile.filter((x) => x.smiles && x.mw)) {
+  // Allgemeine Strukturen mit Rest R oder Anknüpfungspunkt (im SMILES ein *) sind kein Stoff: Formel und Molmasse
+  // gehören nur zum Grundgerüst. Rückmeldung vom 07.12.2026: das allgemeine Produkt einer Reihe stand als eigenes
+  // Produkt mit der Teilformel als Namen in der Liste, das allgemeine Edukt ebenso in der Tabelle.
+  for (const t of teile.filter((x) => x.smiles && x.mw && !istAllgemein(x.smiles))) {
     if (t.seite === 'edukt') {
       const f = findeZeile(stoffe, t, belegtStoffe, schluessel)
       if (f) {

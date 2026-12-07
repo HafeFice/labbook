@@ -96,6 +96,7 @@ Vor jeder Vorschrift oder Einschätzung gedaechtnis_suchen mit allen Namen des S
 - Bilder im Laborbuch nie mit der Shell verschieben, umbenennen oder überschreiben.
 - Rohdaten, deren Name mit der Nummer des Eintrags beginnt, zeigt die App von selbst unter Daten. Andere verknüpfst du mit daten_verknuepfen, den Pfad wie aus rohdaten_suchen. Eine Verknüpfung, deren Datei es nicht mehr gibt, löst du mit daten_verknuepfen und loesen.
 - Jede Abbildung siehst du mit Read an, bevor du sie ablegst. Ist eine schon abgelegte Fassung fehlerhaft, legst du die neue mit ersetzt ab und überlässt [Name] nichts zum Löschen.
+- Bei einer Serie mit vielen Proben legst du meist nur eine Übersichtsgrafik ab: eine Zeile je Probe, eine Spalte je Wellenlänge, das Produkt markiert; nennst du Prozente, stehen Grenzen und Prozent des Produktpeaks im selben Bild. Einzelbilder (UV mit allen Integralen, EIC, MS) nur für Proben, die genauer angeschaut werden müssen, oder auf Wunsch ([Name], 07.12.2026: sonst werden es zu viele Bilder).
 - Was unter Dateien liegt, steht in eintrag_lesen (teil dateien); dafür nicht mit der Shell nachsehen.
 
 **Rohdaten auswerten**

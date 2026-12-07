@@ -3055,23 +3055,30 @@ const Plot = (() => {
         if (a.sub) R.text(o.X, Y - size - 2, a.sub, { fill: a.subColor || th.text, size: size - 1, align: 'center' });
       }
 
-      // Legende; am Bildschirm merkt sie sich ihre Lage, damit man sie zum Umsortieren ziehen kann (legendDrag: from, to)
+      // Legende; am Bildschirm merkt sie sich ihre Lage, damit man sie zum Umsortieren ziehen kann. Beim Ziehen
+      // (legendDrag: block, off je Zeile, dragOff) folgen die gegriffenen Zeilen dem Zeiger, die übrigen rutschen auf
+      // ihren neuen Platz (Wunsch vom 07.12.2026)
       const schirm = opts.screen === true;
       if (schirm) this._legendHit = null;
       if (sh0.legend && this.legend && this.legend.length) {
-        let ly = r.y + 6;
-        const bw = Math.max(...this.legend.map(l => l.label.length)) * fs * 0.58 + 24;
-        R.rect(r.x + r.w - bw - 6, ly - 2, bw, this.legend.length * (fs + 5) + 6,
-          { fill: th.legendBg || (th.bg === 'transparent' ? '#ffffffdd' : th.bg), alpha: .95, stroke: th.grid, lw: 1 });
-        if (schirm) this._legendHit = { x: r.x + r.w - bw - 6, y: ly - 2, w: bw, row: fs + 5 };
+        const ly = r.y + 6, row = fs + 5;
+        const bw = Math.max(...this.legend.map(l => l.label.length)) * fs * 0.58 + 24, x0 = r.x + r.w - bw;
+        const bg = th.legendBg || (th.bg === 'transparent' ? '#ffffffdd' : th.bg);
+        R.rect(x0 - 6, ly - 2, bw, this.legend.length * row + 6, { fill: bg, alpha: .95, stroke: th.grid, lw: 1 });
+        if (schirm) this._legendHit = { x: x0 - 6, y: ly - 2, w: bw, row };
         const lg = schirm ? this.legendDrag : null;
-        this.legend.forEach((l, i) => {
-          if (lg && i === lg.from) R.rect(r.x + r.w - bw - 4, ly - 1, bw - 4, fs + 4, { fill: th.grid, alpha: .9 });
-          R.rect(r.x + r.w - bw + 1, ly + 5, 10, 3, { fill: l.color });
-          R.text(r.x + r.w - bw + 16, ly + fs, l.label, { fill: th.label, size: fs - .5 });
-          if (lg && i === lg.to && lg.to !== lg.from) R.rect(r.x + r.w - bw - 4, (lg.to < lg.from ? ly - 2 : ly + fs + 3) - 1, bw - 4, 2, { fill: th.box });
-          ly += fs + 5;
-        });
+        const eine = (l, y) => {
+          R.rect(x0 + 1, y + 5, 10, 3, { fill: l.color });
+          R.text(x0 + 16, y + fs, l.label, { fill: th.label, size: fs - .5 });
+        };
+        const gezogen = (lg && lg.block.every(i => this.legend[i])) ? lg.block : [];
+        this.legend.forEach((l, i) => { if (!gezogen.includes(i)) eine(l, ly + i * row + ((lg && lg.off[i]) || 0)); });
+        if (gezogen.length) {
+          const y = ly + gezogen[0] * row + lg.dragOff, hoch = gezogen.length * row - 1;
+          R.rect(x0 - 3, y + 1, bw - 4, hoch, { fill: '#000000', alpha: .12 });
+          R.rect(x0 - 4, y - 1, bw - 4, hoch, { fill: bg, alpha: 1, stroke: th.box, lw: 1 });
+          gezogen.forEach((i, k) => eine(this.legend[i], y + k * row));
+        }
       }
 
       // Griffe an den Integralgrenzen
@@ -3960,8 +3967,20 @@ function moveSample(id, targetId, after) {
   if (!s || k < 0) return;
   Undo.push('reorder runs');
   rest.splice(after ? k + 1 : k, 0, s);
+  const vorher = new Map([...document.querySelectorAll('#sampleList .group')].map(g => [g.dataset.sid, g.getBoundingClientRect().top]));
   S.samples = rest;
   renderSamples(); refreshAll();
+  rutsche(vorher);
+}
+// Die Kacheln links gleiten von ihrem alten an den neuen Platz, damit man sieht, wohin ein Run gerutscht ist
+function rutsche(vorher) {
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const g of document.querySelectorAll('#sampleList .group')) {
+    const y = vorher.get(g.dataset.sid);
+    if (y == null || !g.animate) continue;
+    const d = y - g.getBoundingClientRect().top;
+    if (Math.abs(d) >= 1) g.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.7,.3,1)' });
+  }
 }
 function renderSamples() {
   const box = $('#sampleList'); box.innerHTML = '';
@@ -3972,6 +3991,7 @@ function renderSamples() {
     const traces = S.traces.filter(t => t.sampleId === s.id);
     const g = document.createElement('div');
     g.className = 'group' + (s.collapsed ? ' collapsed' : '') + (at && at.sampleId === s.id ? ' active' : '');
+    g.dataset.sid = s.id;
     g.innerHTML = `<div class="ghead">
         <span class="caret">▼</span>
         <span class="gn" title="${esc(s.name)}">${esc(s.shortName || s.name)}</span>
@@ -4129,9 +4149,12 @@ function setupCharts() {
     onHover: d => { $('#msReadout').textContent = d ? `m/z ${fmtMz(d.x)}   ${d.y.toExponential(2)}` : ''; }
   });
   $('#uvCanvas').addEventListener('pointerdown', () => markChart('uv'), true);
+  // Umsortieren in der Legende: die Zeilen des gezogenen Runs folgen dem Zeiger, die übrigen rutschen weich auf den
+  // Platz, den sie nach dem Loslassen hätten; beim Loslassen gleitet der Run in seine Lücke (Wunsch vom 07.12.2026)
   (() => {
     const c = $('#uvCanvas');
-    let lz = null;
+    const ruhigBitte = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let lz = null, anim = 0, zuletzt = 0;
     const zeile = e => {
       const L = uvChart._legendHit, lg = uvChart.legend || [];
       if (!L || lg.length < 2) return null;
@@ -4140,27 +4163,106 @@ function setupCharts() {
       const i = Math.floor((p.py - L.y) / L.row);
       return i >= 0 && i < lg.length && lg[i].sid != null ? i : null;
     };
+    // Die Legende hat Teile (teil: 'uv' für die Spuren, 'ms' für TIC/BPC); in jedem stehen die Runs in der Reihenfolge
+    // von S.samples, ein Run mit mehreren Wellenlängen als Block. Gegriffen wird der Block im eigenen Teil; der Platz,
+    // der ihm am nächsten liegt, bestimmt die neue Reihenfolge, und alle Teile rutschen entsprechend mit.
+    const gruppen = (lg, teil) => {
+      const g = [];
+      lg.forEach((l, i) => {
+        if (l.sid == null || l.teil !== teil) return;
+        const v = g[g.length - 1];
+        if (v && v.sid === l.sid && v.i0 + v.n === i) v.n++; else g.push({ sid: l.sid, i0: i, n: 1 });
+      });
+      return g;
+    };
+    const plane = () => {
+      const lg = uvChart.legend || [], row = uvChart._legendHit ? uvChart._legendHit.row : 1;
+      const g = gruppen(lg, lz.teil), d = g.findIndex(x => x.i0 === lz.block[0]);
+      if (d < 0) return;
+      const D = g[d], andere = g.filter(x => x !== D), oben = D.i0 + lz.dragOff / row;
+      let p = 0, best = Infinity, s = g[0].i0;
+      for (let k = 0; k <= andere.length; k++) {
+        if (Math.abs(s - oben) < best) { best = Math.abs(s - oben); p = k; }
+        if (k < andere.length) s += andere[k].n;
+      }
+      // p === d: derselbe Platz wie vorher, nichts umsortieren
+      const nach = andere[p], vor = andere[p - 1];
+      lz.zielSid = null;
+      if (p !== d && nach) { lz.zielSid = nach.sid; lz.after = false; }
+      else if (p !== d && vor) { lz.zielSid = vor.sid; lz.after = true; }
+      // neue Reihenfolge der Runs wie moveSample, daraus der neue Platz jeder Zeile in ihrem Teil
+      const ids = S.samples.map(x => x.id).filter(id => id !== lz.sid);
+      if (lz.zielSid != null) { const k = ids.indexOf(lz.zielSid); ids.splice(lz.after ? k + 1 : k, 0, lz.sid); }
+      else ids.splice(Math.max(0, S.samples.findIndex(x => x.id === lz.sid)), 0, lz.sid);
+      const rang = new Map(ids.map((id, i) => [id, i]));
+      const r = l => (rang.has(l.sid) ? rang.get(l.sid) : 1e9);
+      lz.ziel = new Array(lg.length).fill(0);
+      for (const teil of new Set(lg.map(l => l.teil).filter(Boolean))) {
+        const orte = lg.map((l, i) => (l.sid != null && l.teil === teil ? i : -1)).filter(i => i >= 0);
+        const neu = orte.slice().sort((a, b) => r(lg[a]) - r(lg[b]) || a - b);
+        neu.forEach((i, k) => { lz.ziel[i] = (orte[k] - i) * row; });
+      }
+      lz.dropZiel = lz.ziel[lz.block[0]];
+    };
+    const fertig = () => {
+      if (anim) cancelAnimationFrame(anim);
+      anim = 0;
+      const z = lz;
+      lz = null; uvChart.legendDrag = null; c.style.cursor = '';
+      if (z && z.zielSid != null && z.zielSid !== z.sid) moveSample(z.sid, z.zielSid, z.after);
+      else uvChart.render();
+    };
+    const schritt = jetzt => {
+      anim = 0;
+      if (!lz) return;
+      const dt = Math.min(50, zuletzt ? jetzt - zuletzt : 16);
+      zuletzt = jetzt;
+      const a = ruhigBitte ? 1 : 1 - Math.exp(-dt / 70);
+      let ruhig = true;
+      for (let i = 0; i < lz.off.length; i++) {
+        const d = (lz.ziel[i] || 0) - lz.off[i];
+        if (Math.abs(d) > .3) { lz.off[i] += d * a; ruhig = false; } else lz.off[i] = lz.ziel[i] || 0;
+      }
+      if (lz.drop) {
+        const d = lz.dropZiel - lz.dragOff;
+        if (Math.abs(d) > .3) { lz.dragOff += d * a; ruhig = false; } else lz.dragOff = lz.dropZiel;
+      }
+      uvChart.render();
+      if (ruhig) { zuletzt = 0; if (lz.drop) fertig(); }
+      else anim = requestAnimationFrame(schritt);
+    };
+    const los = () => { if (!anim) anim = requestAnimationFrame(schritt); };
     c.addEventListener('mousedown', e => {
       if (e.button !== 0) return;
+      if (lz && lz.drop) fertig();
       const i = zeile(e);
       if (i == null) return;
       e.stopImmediatePropagation(); e.preventDefault();
-      lz = { from: i, to: i, sid: uvChart.legend[i].sid };
+      const lg = uvChart.legend, n = lg.length, sid = lg[i].sid, teil = lg[i].teil;
+      const D = gruppen(lg, teil).find(x => x.sid === sid && x.i0 <= i && i < x.i0 + x.n) || { i0: i, n: 1 };
+      lz = { sid, teil, block: Array.from({ length: D.n }, (_, k) => D.i0 + k), y0: uvChart._pos(e).py, dragOff: 0, off: new Array(n).fill(0), ziel: new Array(n).fill(0), dropZiel: 0, zielSid: null, after: false, drop: false };
       uvChart.legendDrag = lz; uvChart.render();
     }, true);
     window.addEventListener('mousemove', e => {
-      if (lz) {
-        const i = zeile(e);
-        if (i != null && i !== lz.to) { lz.to = i; uvChart.render(); }
+      if (lz && !lz.drop) {
+        const lg = uvChart.legend || [], L = uvChart._legendHit, g = gruppen(lg, lz.teil);
+        if (L && g.length) {
+          // der Block bleibt in seinem Teil der Legende
+          const anfang = g[0].i0, ende = g[g.length - 1].i0 + g[g.length - 1].n, b0 = lz.block[0];
+          const roh = uvChart._pos(e).py - lz.y0;
+          lz.dragOff = Math.max((anfang - b0) * L.row, Math.min((ende - b0 - lz.block.length) * L.row, roh));
+          plane(); los();
+        }
         c.style.cursor = 'grabbing';
-      } else if (e.target === c && zeile(e) != null) c.style.cursor = 'grab';
+      } else if (!lz && e.target === c && zeile(e) != null) c.style.cursor = 'grab';
     });
     window.addEventListener('mouseup', () => {
-      if (!lz) return;
-      const z = lz, ziel = uvChart.legend[z.to];
-      lz = null; uvChart.legendDrag = null;
-      if (ziel && ziel.sid != null && ziel.sid !== z.sid) moveSample(z.sid, ziel.sid, z.to > z.from);
-      else uvChart.render();
+      if (!lz || lz.drop) return;
+      plane(); lz.drop = true; los();
+    });
+    window.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || !lz || lz.drop) return;
+      lz.ziel.fill(0); lz.dropZiel = 0; lz.zielSid = null; lz.drop = true; los();
     });
   })();
   $('#msCanvas').addEventListener('pointerdown', () => markChart('ms'), true);
@@ -4192,7 +4294,7 @@ function drawUV() {
     o.yPlot = y;
     series.push({ name: o.t.name, x: o.d.x, y, color: o.t.color, visible: true, width: (o.t === at ? S.style.lineWidth + .35 : S.style.lineWidth) });
     const s = sampleOf(o.t);
-    legend.push({ label: (s ? s.shortName : '') + ' · ' + traceLabel(o.t), color: o.t.color, sid: o.t.sampleId });
+    legend.push({ label: (s ? s.shortName : '') + ' · ' + traceLabel(o.t), color: o.t.color, sid: o.t.sampleId, teil: 'uv' });
   });
 
   if (S.msTrace !== 'none') {
@@ -4202,7 +4304,7 @@ function drawUV() {
       let m = -Infinity; for (let i = 0; i < t.values.length; i++) if (t.values[i] > m) m = t.values[i];
       const y = Float32Array.from(t.values, v => v / (m || 1) * (S.norm ? 100 : maxAll) * 0.92);
       series.push({ name: S.msTrace, x: t.times, y, color: S.style.msColor, visible: true, width: 1, dash: [5, 3], alpha: .85 });
-      legend.push({ label: s.shortName + ' · ' + S.msTrace, color: S.style.msColor });
+      legend.push({ label: s.shortName + ' · ' + S.msTrace, color: S.style.msColor, sid: s.id, teil: 'ms' });
     }
   }
   for (const e of S.eics) {

@@ -54,6 +54,18 @@ test('Vorhandene Zeilen: eingetragene Molmasse bleibt, fehlende wird nachgetrage
   ])
 })
 
+test('Allgemeine Struktur mit Rest R kommt weder in die Tabelle noch in die Produkte (Rückmeldung vom 07.12.2026)', () => {
+  // erfundene Reihe: R-CH2-NH2 + Benzoesäure → R-CH2-NH-CO-Ph; das Schema zeigt die allgemeine Form mit R
+  const ansatz = { id: 'B', stoffe: [{ name: 'Benzoesäure', rolle: 'edukt', bezug: true, smiles: 'OC(=O)c1ccccc1', mw: '122.12' }], produkte: [{ id: 'ST201-B', name: 'Methylamid', smiles: 'CNC(=O)c1ccccc1', mw: '135.16' }] }
+  const teile = [
+    BENZOESAEURE,
+    alsTeil('edukt', 'NC%91.[*]%91', '16.0', 'C H4 N'),
+    alsTeil('produkt', 'O=C(NC%91)c1ccccc1.[*:1]%91', '120.1', 'C7 H6 N O'),
+    alsTeil('produkt', 'O=C(N[*])c1ccccc1', '120.1', 'C7 H6 N O')
+  ]
+  assert.deepEqual(aenderungenAusSchema(['ansaetze', 1], ansatz, teile, 'ST201-B'), [])
+})
+
 test('Weiteres Produkt bekommt dieselbe Nummer, ohne -2', () => {
   const ansatz = { id: 'B', stoffe: [], produkte: [{ id: 'ST201-B', name: 'Amid', smiles: 'X' }] }
   const ops = aenderungenAusSchema(['ansaetze', 1], ansatz, [alsTeil('produkt', 'Y', '50', 'C')], 'ST201-B')
