@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 (2026-12-07)
+
+- LC-MS window: drag runs in the list on the left or in the legend to change their order. Stacked traces now follow
+  that order from top to bottom, so list, legend and plot read the same way. Reordering can be undone.
+- Chat: a text size setting in the model menu enlarges or reduces the messages only, independently of the zoom of the
+  whole interface.
+- Chat: when a model's safeguards stop an answer, "Try again with …" now offers a choice of all other models, not only
+  the obvious alternative.
+- Chat: the "More models" submenu no longer closes while the pointer moves over to it, and clicking the row keeps it
+  open.
+- Images: the "Copy" button on thumbnails is gone; copying and saving are in the right-click menu.
+
 ## 1.1.0 (2026-12-04)
 
 - Images in an entry: right-click a thumbnail or the enlarged image to copy it or save it. Images with labels, a crop

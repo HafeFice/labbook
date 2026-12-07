@@ -516,7 +516,6 @@ export function Bilder({ ordner, felder, aendern, ablegen, ansatz = 0, fuerAlle 
               name={b.name}
               angaben={angabenVon(felder, b.pfad)}
               oeffnen={(schneiden) => setOffen({ i, schneiden })}
-              kopieren={async () => setMeldung(await kopiere(vaultPfad(b.pfad), angabenVon(felder, b.pfad)))}
               menue={() => void bildMenue(vaultPfad(b.pfad), b.name, angabenVon(felder, b.pfad)).then((m) => m && setMeldung(m))}
               bearbeitbar={!!aendern}
               entfernen={aendern && ablegen ? () => void entferne(b) : null}
@@ -566,11 +565,12 @@ export function Bilder({ ordner, felder, aendern, ablegen, ansatz = 0, fuerAlle 
   )
 }
 
-// Kachel: Klick vergrößert; beim Darüberfahren Kopieren und Zuschneiden direkt hier (Wunsch)
+// Kachel: Klick vergrößert; beim Darüberfahren Zuschneiden direkt hier (Wunsch); Kopieren und Speichern per Rechtsklick
+// (der Knopf „Kopieren“ ist seit dem Menü weg, Wunsch vom 07.12.2026)
 // ziehen: Reihenfolge per Ziehen (nur beim Bearbeiten); seite: hier fiele die gezogene Kachel hin
 type Ziehen = { start: () => void; ueber: (dahinter: boolean) => void; fallen: () => void; ende: () => void; seite: 'links' | 'rechts' | null; gezogen: boolean }
-function Kachel(props: { url: string; name: string; angaben: BildAngaben; oeffnen: (schneiden: boolean) => void; kopieren: () => void; menue: () => void; bearbeitbar: boolean; entfernen: (() => void) | null; unterschreiben: ((u: string) => void) | null; ziehen: Ziehen | null; zuAnsatz?: { nummern: string[]; aktuell: number; setze: (k: number) => void } | null }) {
-  const { url, name, angaben, oeffnen, kopieren, menue, bearbeitbar, entfernen, unterschreiben, ziehen } = props
+function Kachel(props: { url: string; name: string; angaben: BildAngaben; oeffnen: (schneiden: boolean) => void; menue: () => void; bearbeitbar: boolean; entfernen: (() => void) | null; unterschreiben: ((u: string) => void) | null; ziehen: Ziehen | null; zuAnsatz?: { nummern: string[]; aktuell: number; setze: (k: number) => void } | null }) {
+  const { url, name, angaben, oeffnen, menue, bearbeitbar, entfernen, unterschreiben, ziehen } = props
   const m = useMasse(url)
   // Entfernen mit Rückfrage: erst fragt der Knopf, nach 4 s vergisst er die Frage wieder
   const [fragt, setFragt] = useState(false)
@@ -625,7 +625,7 @@ function Kachel(props: { url: string; name: string; angaben: BildAngaben; oeffne
         type="button"
         className="bild-kachel-knopf"
         onClick={() => oeffnen(false)}
-        title={ziehen ? t('{name}: Klick vergrößert, Ziehen sortiert', { name }) : t('{name}: Klick vergrößert', { name })}
+        title={ziehen ? t('{name}: Klick vergrößert, Ziehen sortiert, Rechtsklick kopiert oder speichert', { name }) : t('{name}: Klick vergrößert, Rechtsklick kopiert oder speichert', { name })}
       >
         <span className="bild-rahmen">
           {m && raum && (
@@ -648,9 +648,6 @@ function Kachel(props: { url: string; name: string; angaben: BildAngaben; oeffne
             ))}
           </select>
         )}
-        <button type="button" onClick={kopieren} title={t('Kopieren, wie angezeigt')}>
-          {t('Kopieren')}
-        </button>
         {bearbeitbar && (
           <button type="button" onClick={() => oeffnen(true)} title={t('Ausschnitt wählen')}>
             {t('Zuschneiden')}

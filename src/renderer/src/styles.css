@@ -956,6 +956,9 @@ textarea.einrichtung-feld { resize: vertical; min-height: 2.6em; }
 .chat-reiter-zu.frage { right: 2px; font-size: 11px; color: #b3261e; background: #fff; box-shadow: 0 0 0 1px var(--linie); }
 /* Knöpfe unter einer Sperre der Schutzfilter (ClaudeChat, SchutzKnoepfe) */
 .chat-schutz { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.chat-schutz-wahl { position: relative; display: inline-flex; }
+.chat-schutz-wahl > .knopf:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.chat-schutz-pfeil { margin-left: -1px; padding-left: 7px; padding-right: 7px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .chat-leiste { position: absolute; top: 8px; right: 12px; z-index: 5; display: flex; gap: 2px; }
 .chat-leiste button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--text-2); cursor: pointer; }
 .chat-leiste button:hover, .chat-leiste button[aria-expanded='true'] { background: var(--leiste-aktiv); color: var(--text); }
@@ -1978,8 +1981,17 @@ textarea.einrichtung-feld { resize: vertical; min-height: 2.6em; }
 /* Berechtigungen im Modellmenü */
 .modell-recht { margin-left: 4px; font-weight: 500; color: var(--text-3); }
 .modell-trenner { height: 1px; margin: 4px 6px; background: var(--linie-hell); }
+/* Textgröße im Chat: Zoom nur der Nachrichten (jedes Kind der Liste, damit die Liste selbst ihre Größe behält) */
+.chat-liste > * { zoom: var(--chat-zoom, 1); }
+.modell-schrift { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; padding: 0 4px 0 10px; font-size: 14px; color: var(--text); }
+.modell-schrift-knoepfe { display: inline-flex; align-items: center; gap: 2px; }
+.modell-menue .modell-schrift button { min-height: 26px; min-width: 28px; padding: 0 6px; justify-content: center; font-size: 13px; }
+.modell-menue .modell-schrift button:disabled { opacity: 0.35; cursor: default; background: transparent; }
+.modell-menue .modell-schrift .modell-schrift-wert { min-width: 48px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 /* „Weitere Modelle“ (09.11.2026) wie in der Claude-App, daneben aufklappend */
 .modell-mehr-huelle { position: relative; display: flex; flex-direction: column; }
+/* unsichtbare Brücke über den Spalt zwischen Menü und Untermenü, damit es beim Hinüberfahren offen bleibt */
+.modell-menue.modell-untermenue::before { content: ''; position: absolute; top: -8px; bottom: -8px; left: -14px; width: 14px; }
 .modell-menue .modell-mehr svg { color: var(--text-3); }
 .modell-menue .modell-mehr[aria-expanded='true'] { background: rgba(31, 30, 29, 0.05); }
 .modell-menue .modell-mehr.gewaehlt span::after { content: ' ·'; color: #2f6fed; }

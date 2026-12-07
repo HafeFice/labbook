@@ -84,6 +84,9 @@ aside{background:var(--panel);display:flex;flex-direction:column;min-height:0}
 /* ---------- Messungen: Gruppe + Spuren ---------- */
 .group{border:1px solid var(--line);border-radius:7px;margin-bottom:7px;overflow:hidden;background:var(--panel2)}
 .group.active{border-color:var(--uv);box-shadow:0 0 0 2px var(--uv-soft)}
+.group.dragging{opacity:.45}
+.group.drop-before{box-shadow:0 -3px 0 var(--uv)}
+.group.drop-after{box-shadow:0 3px 0 var(--uv)}
 .ghead{display:flex;align-items:center;gap:6px;padding:6px 7px;cursor:pointer;background:var(--panel)}
 .ghead:hover{background:var(--panel2)}
 .ghead .caret{color:var(--dim);width:9px;flex:none;font-size:9px;transition:transform .15s}
@@ -3052,17 +3055,23 @@ const Plot = (() => {
         if (a.sub) R.text(o.X, Y - size - 2, a.sub, { fill: a.subColor || th.text, size: size - 1, align: 'center' });
       }
 
-      // Legende
+      // Legende; am Bildschirm merkt sie sich ihre Lage, damit man sie zum Umsortieren ziehen kann (legendDrag: from, to)
+      const schirm = opts.screen === true;
+      if (schirm) this._legendHit = null;
       if (sh0.legend && this.legend && this.legend.length) {
         let ly = r.y + 6;
         const bw = Math.max(...this.legend.map(l => l.label.length)) * fs * 0.58 + 24;
         R.rect(r.x + r.w - bw - 6, ly - 2, bw, this.legend.length * (fs + 5) + 6,
           { fill: th.legendBg || (th.bg === 'transparent' ? '#ffffffdd' : th.bg), alpha: .95, stroke: th.grid, lw: 1 });
-        for (const l of this.legend) {
+        if (schirm) this._legendHit = { x: r.x + r.w - bw - 6, y: ly - 2, w: bw, row: fs + 5 };
+        const lg = schirm ? this.legendDrag : null;
+        this.legend.forEach((l, i) => {
+          if (lg && i === lg.from) R.rect(r.x + r.w - bw - 4, ly - 1, bw - 4, fs + 4, { fill: th.grid, alpha: .9 });
           R.rect(r.x + r.w - bw + 1, ly + 5, 10, 3, { fill: l.color });
           R.text(r.x + r.w - bw + 16, ly + fs, l.label, { fill: th.label, size: fs - .5 });
+          if (lg && i === lg.to && lg.to !== lg.from) R.rect(r.x + r.w - bw - 4, (lg.to < lg.from ? ly - 2 : ly + fs + 3) - 1, bw - 4, 2, { fill: th.box });
           ly += fs + 5;
-        }
+        });
       }
 
       // Griffe an den Integralgrenzen
@@ -3107,7 +3116,7 @@ const Plot = (() => {
         c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
       }
       const ctx = c.getContext('2d');
-      this.draw(CanvasRenderer(ctx, dpr), w, h, { theme: this.theme, fontSize: this.opts.fontSize, crosshair: this.opts.crosshair !== false });
+      this.draw(CanvasRenderer(ctx, dpr), w, h, { theme: this.theme, fontSize: this.opts.fontSize, crosshair: this.opts.crosshair !== false, screen: true });
     }
 
     /** stellt für einen Export vorübergehend einen anderen x-Bereich ein */
@@ -3500,7 +3509,8 @@ const Undo = {
         peaks: t.peaks.map(p => Object.assign({}, p))
       })),
       eics: S.eics.map(e => Object.assign({}, e)),
-      activeTid: S.activeTid
+      activeTid: S.activeTid,
+      samples: S.samples.map(s => s.id)
     };
   },
   push(label) {
@@ -3516,6 +3526,7 @@ const Undo = {
       if (!t) continue;
       t.visible = ts.visible; t.color = ts.color; t.peaks = ts.peaks; t.yOffset = ts.yOffset || 0;
     }
+    if (e.state.samples) { const o = e.state.samples; S.samples.sort((a, b) => (o.indexOf(a.id) + 1 || 1e9) - (o.indexOf(b.id) + 1 || 1e9)); }
     S.eics = e.state.eics;
     S.activeTid = e.state.activeTid;
     S.selPeak = null; S.hotPeak = null;
@@ -3938,6 +3949,20 @@ function wlRange() {
 }
 
 // ---------- Messungsliste --------------------------------------------------
+// Reihenfolge der Runs ändern (Ziehen links oder in der Legende, Wunsch vom 07.12.2026); sie bestimmt die Reihenfolge
+// der Spuren, im gestapelten Bild von oben nach unten
+let dragSid = null;
+function moveSample(id, targetId, after) {
+  if (id === targetId) return;
+  const s = S.samples.find(x => x.id === id);
+  const rest = S.samples.filter(x => x !== s);
+  const k = rest.findIndex(x => x.id === targetId);
+  if (!s || k < 0) return;
+  Undo.push('reorder runs');
+  rest.splice(after ? k + 1 : k, 0, s);
+  S.samples = rest;
+  renderSamples(); refreshAll();
+}
 function renderSamples() {
   const box = $('#sampleList'); box.innerHTML = '';
   $('#cntSamples').textContent = S.samples.length;
@@ -3986,6 +4011,32 @@ function renderSamples() {
       if (e.target.classList.contains('x')) return;
       s.collapsed = !s.collapsed; renderSamples();
     };
+    const head = g.querySelector('.ghead');
+    head.draggable = true;
+    head.title = 'Drag to change the order (stacked: top to bottom)';
+    head.addEventListener('dragstart', e => {
+      dragSid = s.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', s.shortName || s.name);
+      g.classList.add('dragging');
+    });
+    head.addEventListener('dragend', () => {
+      dragSid = null; g.classList.remove('dragging');
+      box.querySelectorAll('.drop-before, .drop-after').forEach(x => x.classList.remove('drop-before', 'drop-after'));
+    });
+    g.addEventListener('dragover', e => {
+      if (dragSid == null) return;
+      e.preventDefault(); e.stopPropagation();
+      if (dragSid === s.id) return;
+      const b = g.getBoundingClientRect(), after = e.clientY > b.top + b.height / 2;
+      g.classList.toggle('drop-after', after); g.classList.toggle('drop-before', !after);
+    });
+    g.addEventListener('dragleave', e => { if (!g.contains(e.relatedTarget)) g.classList.remove('drop-before', 'drop-after'); });
+    g.addEventListener('drop', e => {
+      if (dragSid == null) return;
+      e.preventDefault(); e.stopPropagation();
+      const id = dragSid, after = g.classList.contains('drop-after');
+      dragSid = null;
+      moveSample(id, s.id, after);
+    });
     g.querySelector('.x').onclick = e => {
       e.stopPropagation();
       Undo.push('remove run');
@@ -4078,13 +4129,51 @@ function setupCharts() {
     onHover: d => { $('#msReadout').textContent = d ? `m/z ${fmtMz(d.x)}   ${d.y.toExponential(2)}` : ''; }
   });
   $('#uvCanvas').addEventListener('pointerdown', () => markChart('uv'), true);
+  (() => {
+    const c = $('#uvCanvas');
+    let lz = null;
+    const zeile = e => {
+      const L = uvChart._legendHit, lg = uvChart.legend || [];
+      if (!L || lg.length < 2) return null;
+      const p = uvChart._pos(e);
+      if (p.px < L.x || p.px > L.x + L.w) return null;
+      const i = Math.floor((p.py - L.y) / L.row);
+      return i >= 0 && i < lg.length && lg[i].sid != null ? i : null;
+    };
+    c.addEventListener('mousedown', e => {
+      if (e.button !== 0) return;
+      const i = zeile(e);
+      if (i == null) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      lz = { from: i, to: i, sid: uvChart.legend[i].sid };
+      uvChart.legendDrag = lz; uvChart.render();
+    }, true);
+    window.addEventListener('mousemove', e => {
+      if (lz) {
+        const i = zeile(e);
+        if (i != null && i !== lz.to) { lz.to = i; uvChart.render(); }
+        c.style.cursor = 'grabbing';
+      } else if (e.target === c && zeile(e) != null) c.style.cursor = 'grab';
+    });
+    window.addEventListener('mouseup', () => {
+      if (!lz) return;
+      const z = lz, ziel = uvChart.legend[z.to];
+      lz = null; uvChart.legendDrag = null;
+      if (ziel && ziel.sid != null && ziel.sid !== z.sid) moveSample(z.sid, ziel.sid, z.to > z.from);
+      else uvChart.render();
+    });
+  })();
   $('#msCanvas').addEventListener('pointerdown', () => markChart('ms'), true);
   new ResizeObserver(() => { uvChart.render(); msChart.render(); drawRibbon(); }).observe($('#center'));
 }
 
 function refreshAll() { drawUV(); drawMS(); renderPeakTable(); renderEicList(); renderInfo(); drawRibbon(); }
 
-function visTraces() { return S.traces.filter(t => t.visible).map(t => ({ t, d: traceData(t) })).filter(o => o.d); }
+function visTraces() {
+  const ord = new Map(S.samples.map((s, i) => [s.id, i]));
+  return S.traces.filter(t => t.visible).map((t, k) => ({ t, k, d: traceData(t) })).filter(o => o.d)
+    .sort((a, b) => (ord.has(a.t.sampleId) ? ord.get(a.t.sampleId) : 1e9) - (ord.has(b.t.sampleId) ? ord.get(b.t.sampleId) : 1e9) || a.k - b.k);
+}
 
 function drawUV() {
   const series = [], shapes = [], anns = [], handles = [], legend = [];
@@ -4097,13 +4186,13 @@ function drawUV() {
     let y = o.d.y;
     if (S.norm) { let m = -Infinity; for (let k = 0; k < y.length; k++) if (y[k] > m) m = y[k]; y = Float32Array.from(y, v => v / (m || 1) * 100); }
     let off = 0;
-    if (S.stackMode === 'stack') off = i * (S.norm ? 110 : maxAll * 0.5);
+    if (S.stackMode === 'stack') off = (list.length - 1 - i) * (S.norm ? 110 : maxAll * 0.5);
     else if (S.stackMode === 'manual') off = o.t.yOffset || 0;
     if (off) y = Float32Array.from(y, v => v + off);
     o.yPlot = y;
     series.push({ name: o.t.name, x: o.d.x, y, color: o.t.color, visible: true, width: (o.t === at ? S.style.lineWidth + .35 : S.style.lineWidth) });
     const s = sampleOf(o.t);
-    legend.push({ label: (s ? s.shortName : '') + ' · ' + traceLabel(o.t), color: o.t.color });
+    legend.push({ label: (s ? s.shortName : '') + ' · ' + traceLabel(o.t), color: o.t.color, sid: o.t.sampleId });
   });
 
   if (S.msTrace !== 'none') {
@@ -5288,11 +5377,11 @@ function init() {
 
   const drop = $('#drop');
   let dragDepth = 0;
-  window.addEventListener('dragenter', e => { e.preventDefault(); if (++dragDepth === 1) drop.classList.add('on'); });
+  window.addEventListener('dragenter', e => { e.preventDefault(); if (dragSid != null) return; if (++dragDepth === 1) drop.classList.add('on'); });
   window.addEventListener('dragover', e => e.preventDefault());
-  window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; drop.classList.remove('on'); } });
+  window.addEventListener('dragleave', () => { if (dragSid != null) return; if (--dragDepth <= 0) { dragDepth = 0; drop.classList.remove('on'); } });
   window.addEventListener('drop', async e => {
-    e.preventDefault(); dragDepth = 0; drop.classList.remove('on');
+    e.preventDefault(); if (dragSid != null) return; dragDepth = 0; drop.classList.remove('on');
     const snap = snapshotDrop(e.dataTransfer);      // muss vor dem ersten await passieren
     let folder = [], errors = [], sawDir = false;
     try { ({ entries: folder, errors, sawDir } = await readDroppedFolders(snap)); }

@@ -1,6 +1,6 @@
 // MS-Daten in Chrompotato öffnen: das Auswerteprogramm (eine HTML-Datei) läuft in einem eigenen Fenster ohne
-// Netz; die Messung wird über ein eigenes Preload hineingereicht, so als hätte man sie hineingezogen. Chrompotato
-// selbst bleibt unverändert. Es kommt mit der App (resources/chrompotato, Vorgabe vom 25.10.2026: die
+// Netz; die Messung wird über ein eigenes Preload hineingereicht, so als hätte man sie hineingezogen. Die mitgelieferte
+// Fassung hat seit 2.3.3 eigene Änderungen für die App (Runs umsortieren, resources/chrompotato/LIESMICH.md). Es kommt mit der App (resources/chrompotato, Vorgabe vom 25.10.2026: die
 // Standard-Programme kommen mit der Installation); liegt im Nextcloud-Hauptordner eine neuere Fassung, gilt die.
 import { app, BrowserWindow, ipcMain, session } from 'electron'
 import { andocken, benenne, letzteAnsicht, zeigeAngedockt } from './andock.ts'
@@ -37,7 +37,7 @@ export function eingebauterOrdner(): string {
 
 export type ChrompotatoFund = { datei: string; version: string; eingebaut: boolean }
 
-// die neueste Fassung, z. B. Chrompotato_v2.3.2.html, aus der mitgelieferten und dem Nextcloud-Hauptordner (wurzel);
+// die neueste Fassung, z. B. Chrompotato_v2.3.3.html, aus der mitgelieferten und dem Nextcloud-Hauptordner (wurzel);
 // bei gleicher Nummer die mitgelieferte
 export function findeChrompotato(wurzel: string | null, eingebaut: string | null = eingebauterOrdner()): ChrompotatoFund | null {
   let beste: (ChrompotatoFund & { teile: number[] }) | null = null

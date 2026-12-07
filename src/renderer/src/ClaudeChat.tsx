@@ -42,9 +42,20 @@ const BERECHTIGUNGEN = [
 // Name mit Nummer (shared/modelle.ts); hier weiter erreichbar für die anderen Teile des Chats
 export { modellName }
 
-// Modellwahl wie in der Claude-App: Knopf mit dem Namen, darüber eine Liste mit Häkchen
-function ModellWahl(props: { wert: string; kennungen: Record<string, string>; liste?: { vorn: string[]; weitere: string[] }; antwort?: string; setze: (w: string) => void; berechtigung: string; setzeBerechtigung: (b: string) => void }) {
-  const { wert, kennungen, antwort, setze, berechtigung, setzeBerechtigung } = props
+// Textgröße der Nachrichten im Chat, unabhängig vom Zoom der ganzen Oberfläche (Wunsch vom 07.12.2026); als Faktor
+// in Zehnteln, gemerkt im Speicher der App
+const CHAT_SCHRIFT = 'laborbuch.chatSchrift.v1'
+const SCHRIFT_MIN = 0.8
+const SCHRIFT_MAX = 1.6
+const schriftGrenze = (k: number) => Math.round(Math.min(SCHRIFT_MAX, Math.max(SCHRIFT_MIN, k)) * 10) / 10
+function ladeSchrift(): number {
+  const k = Number(localStorage.getItem(CHAT_SCHRIFT))
+  return Number.isFinite(k) && k > 0 ? schriftGrenze(k) : 1
+}
+
+// Modellwahl wie in der Claude-App: Knopf mit dem Namen, darüber eine Liste mit Häkchen; darunter die Textgröße im Chat
+function ModellWahl(props: { wert: string; kennungen: Record<string, string>; liste?: { vorn: string[]; weitere: string[] }; antwort?: string; setze: (w: string) => void; berechtigung: string; setzeBerechtigung: (b: string) => void; schrift: number; setzeSchrift: (k: number) => void }) {
+  const { wert, kennungen, antwort, setze, berechtigung, setzeBerechtigung, schrift, setzeSchrift } = props
   // Liste aus dem Hauptprozess (lernt neue Fable-Versionen, shared/modelle.ts); ohne sie die mitgelieferte
   const VORN = props.liste?.vorn ?? MODELLE_VORN
   const WEITERE = props.liste?.weitere ?? MODELLE_WEITERE
@@ -57,6 +68,19 @@ function ModellWahl(props: { wert: string; kennungen: Record<string, string>; li
   const [offen, setOffen] = useState(false)
   // „Weitere Modelle“ wie in der Claude-App: daneben aufklappend, beim Darüberfahren oder Klicken
   const [mehr, setMehr] = useState(false)
+  // Untermenü flackerte (Rückmeldung vom 07.12.2026, Video): es ging im Spalt zum Untermenü zu, und ein Klick schloss es
+  // wieder, obwohl das Darüberfahren es schon geöffnet hatte. Jetzt schließt es erst kurz nach dem Verlassen (die Brücke
+  // im Spalt steht in styles.css), und ein Mausklick öffnet nur; mit der Tastatur schaltet Enter weiter um
+  const mehrUhr = useRef<number | undefined>(undefined)
+  const mehrAuf = () => {
+    window.clearTimeout(mehrUhr.current)
+    setMehr(true)
+  }
+  const mehrZu = () => {
+    window.clearTimeout(mehrUhr.current)
+    mehrUhr.current = window.setTimeout(() => setMehr(false), 250)
+  }
+  useEffect(() => () => window.clearTimeout(mehrUhr.current), [])
   const huelle = useRef<HTMLSpanElement>(null)
   const aktuellerWert = useRef(wert)
   aktuellerWert.current = wert
@@ -124,8 +148,8 @@ function ModellWahl(props: { wert: string; kennungen: Record<string, string>; li
         <span className="modell-menue" role="menu" aria-label={t('Modell und Berechtigungen')}>
           {VORN.map(eintrag)}
           <span className="modell-trenner" role="separator" />
-          <span className="modell-mehr-huelle" onMouseEnter={() => setMehr(true)} onMouseLeave={() => setMehr(false)}>
-            <button type="button" className={'modell-mehr' + (WEITERE.includes(wert) ? ' gewaehlt' : '')} aria-haspopup="menu" aria-expanded={mehr} onClick={() => setMehr((x) => !x)}>
+          <span className="modell-mehr-huelle" onMouseEnter={mehrAuf} onMouseLeave={mehrZu}>
+            <button type="button" className={'modell-mehr' + (WEITERE.includes(wert) ? ' gewaehlt' : '')} aria-haspopup="menu" aria-expanded={mehr} onClick={(e) => (e.detail === 0 ? setMehr((x) => !x) : mehrAuf())}>
               <span>{t('Weitere Modelle')}</span>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="m9 6 6 6-6 6" />
@@ -162,6 +186,21 @@ function ModellWahl(props: { wert: string; kennungen: Record<string, string>; li
               )}
             </button>
           ))}
+          <span className="modell-trenner" role="separator" />
+          <span className="modell-schrift">
+            <span>{t('Textgröße im Chat')}</span>
+            <span className="modell-schrift-knoepfe">
+              <button type="button" disabled={schrift <= SCHRIFT_MIN} onClick={() => setzeSchrift(schriftGrenze(schrift - 0.1))} title={t('Text kleiner')} aria-label={t('Text kleiner')}>
+                A−
+              </button>
+              <button type="button" className="modell-schrift-wert" onClick={() => setzeSchrift(1)} title={t('Zurück auf 100 %')}>
+                {Math.round(schrift * 100)} %
+              </button>
+              <button type="button" disabled={schrift >= SCHRIFT_MAX} onClick={() => setzeSchrift(schriftGrenze(schrift + 0.1))} title={t('Text größer')} aria-label={t('Text größer')}>
+                A+
+              </button>
+            </span>
+          </span>
         </span>
       )}
     </span>
@@ -648,7 +687,7 @@ function Hereinkommend({ text }: { text: string }) {
 export function istSchutzSperre(text: string): boolean {
   return /API Error/i.test(text) && /safeguards?\b|legal\/aup|usage polic/i.test(text)
 }
-type Schutz = { modell: string; nochmal: (frage: string, modell: string) => void; umformulieren: (frage: string) => void }
+type Schutz = { modell: string; liste: string[]; name: (m: string) => string; nochmal: (frage: string, modell: string) => void; umformulieren: (frage: string) => void }
 const SchutzKontext = createContext<Schutz | null>(null)
 // Antwortknöpfe ([[antwort:…]] in Claudes Text, Einrichtung mit Claude): ein Klick schickt den Text
 const AntwortKontext = createContext<((text: string) => void) | null>(null)
@@ -666,17 +705,59 @@ function AntwortKnoepfe({ antworten }: { antworten: string[] }) {
     </div>
   )
 }
-const MODELLNAME: Record<string, string> = { opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' }
-
+// „Nochmal mit …“: ein Klick nimmt das naheliegende andere Modell, der Pfeil daneben öffnet alle (Wunsch vom 07.12.2026:
+// z. B. mit Opus 5 statt Sonnet 5.5 weiter); die Liste ist dieselbe wie unten in der Modellwahl
 function SchutzKnoepfe({ frage }: { frage: string }) {
   const s = useContext(SchutzKontext)
+  const [offen, setOffen] = useState(false)
+  const huelle = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (!offen) return
+    const klick = (e: MouseEvent) => {
+      if (!huelle.current?.contains(e.target as Node)) setOffen(false)
+    }
+    const taste = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') setOffen(false)
+    }
+    document.addEventListener('mousedown', klick)
+    document.addEventListener('keydown', taste)
+    return () => {
+      document.removeEventListener('mousedown', klick)
+      document.removeEventListener('keydown', taste)
+    }
+  }, [offen])
   if (!s || !frage.trim()) return null
   const anderes = s.modell === 'opus' ? 'sonnet' : 'opus'
+  const andere = s.liste.filter((m) => m !== s.modell)
   return (
     <div className="chat-schutz">
-      <button type="button" className="knopf zweit" onClick={() => s.nochmal(frage, anderes)} title={t('Noch einmal fragen; danach bleibt {modell}', { modell: MODELLNAME[anderes] })}>
-        {t('Nochmal mit {modell}', { modell: MODELLNAME[anderes] })}
-      </button>
+      <span className="chat-schutz-wahl" ref={huelle}>
+        <button type="button" className="knopf zweit" onClick={() => s.nochmal(frage, anderes)} title={t('Noch einmal fragen; danach bleibt {modell}', { modell: s.name(anderes) })}>
+          {t('Nochmal mit {modell}', { modell: s.name(anderes) })}
+        </button>
+        <button type="button" className="knopf zweit chat-schutz-pfeil" aria-haspopup="menu" aria-expanded={offen} onClick={() => setOffen((o) => !o)} title={t('Anderes Modell wählen')} aria-label={t('Anderes Modell wählen')}>
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+        {offen && (
+          <span className="modell-menue chat-schutz-menue" role="menu" aria-label={t('Anderes Modell wählen')}>
+            {andere.map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOffen(false)
+                  s.nochmal(frage, m)
+                }}
+              >
+                <span>{s.name(m)}</span>
+              </button>
+            ))}
+          </span>
+        )}
+      </span>
       <button type="button" className="knopf zweit" onClick={() => s.umformulieren(frage)} title={t('In einem neuen Gespräch neu formulieren')}>
         {t('Neu formulieren')}
       </button>
@@ -926,6 +1007,15 @@ export function ClaudeChat({ eintrag, notizbuch, sichtbar }: { eintrag: Eintrag 
   const [modell, setModell] = useState('opus')
   const [kennungen, setKennungen] = useState<Record<string, string>>({})
   const [modellListe, setModellListe] = useState<{ vorn: string[]; weitere: string[] } | undefined>(undefined)
+  const [schrift, setSchrift] = useState(ladeSchrift)
+  const setzeSchrift = (k: number) => {
+    setSchrift(k)
+    try {
+      localStorage.setItem(CHAT_SCHRIFT, String(k))
+    } catch {
+      /* ohne Speicher gilt die Größe bis zum Neustart */
+    }
+  }
   const [antwort, setAntwort] = useState<string | undefined>(undefined) // Modell der letzten Antwort hier
   const [warten, setWarten] = useState<{ id: string; text: string }[]>([]) // worauf Claude hier wartet (auf_rohdaten_warten)
   const [denken, setDenken] = useState('high')
@@ -1595,6 +1685,8 @@ export function ClaudeChat({ eintrag, notizbuch, sichtbar }: { eintrag: Eintrag 
   // Bilder gehen dabei nicht mit), oder im neuen Gespräch umformulieren
   const schutz: Schutz = {
     modell,
+    liste: [...(modellListe?.vorn ?? MODELLE_VORN), ...(modellListe?.weitere ?? MODELLE_WEITERE)],
+    name: (m) => modellName(m, kennungen[m]),
     nochmal: async (frage, m) => {
       if (!chat) return
       await chat.modell(m)
@@ -1723,6 +1815,7 @@ export function ClaudeChat({ eintrag, notizbuch, sichtbar }: { eintrag: Eintrag 
     <div
       className="chat"
       hidden={!sichtbar}
+      style={schrift !== 1 ? ({ '--chat-zoom': schrift } as CSSProperties) : undefined}
       onDragOver={(e) => e.preventDefault()}
       onDrop={ablegen}
       onKeyDown={(e) => {
@@ -2123,7 +2216,7 @@ export function ClaudeChat({ eintrag, notizbuch, sichtbar }: { eintrag: Eintrag 
               />
             )}
           </button>
-          <ModellWahl wert={modell} kennungen={kennungen} liste={modellListe} antwort={antwort} setze={(w) => void chat.modell(w)} berechtigung={berechtigung} setzeBerechtigung={(b) => void chat.berechtigung(b)} />
+          <ModellWahl wert={modell} kennungen={kennungen} liste={modellListe} antwort={antwort} setze={(w) => void chat.modell(w)} berechtigung={berechtigung} setzeBerechtigung={(b) => void chat.berechtigung(b)} schrift={schrift} setzeSchrift={setzeSchrift} />
           <label className="chat-denken">
             <span className="sr">{t('Nachdenken')}</span>
             {/* Regler wie in der Claude-App: runde Spur, links gefüllt, Punkte an den Stufen, großer weißer Knopf */}
