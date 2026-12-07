@@ -258,6 +258,7 @@ export type ChatApi = {
   zustand(gespraech: string): Promise<ChatZustand>
   // kontext: was in der App gerade offen ist; Claude bekommt es mit jeder Nachricht
   sende(gespraech: string, text: string, kontext: string, bilder: ChatBild[], ordner?: string): Promise<{ fehler: string } | null> // ordner: offener Eintrag, für das Gedächtnis seines Projekts
+  umformulieren(gespraech: string, alteId: string, text: string, kontext: string, ordner?: string): Promise<{ fehler: string } | null> // nach einer Sperre: Frage alteId ersetzen
   erlaube(anfrage: string, erlauben: boolean, immer: boolean): void
   stopp(gespraech: string): void
   neu(gespraech: string): Promise<void>

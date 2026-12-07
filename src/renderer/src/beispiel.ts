@@ -282,6 +282,7 @@ const beispielChat: ChatApi = {
     void chatSpielen(kontext)
     return null
   },
+  umformulieren: async () => ({ fehler: 'Umformulieren gibt es nur in der App.' }),
   erlaube: (_anfrage, erlauben) => {
     chatErlaubt?.(erlauben)
     chatErlaubt = null

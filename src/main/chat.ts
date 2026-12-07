@@ -21,11 +21,11 @@ import { appWissen, einrichtungsLeitfaden } from './appWissen.ts'
 import { bildPfad, legeChatBildAb } from './chatBilder.ts'
 import { ladeEintragMitText, personAus } from './laborbuch.ts'
 import { geaenderteTeile, teileVon, type Teile } from './eintragTeile.ts'
-import { fuerPerson, PERSON } from '../shared/person.ts'
+import { fuerPerson, istPerson, PERSON } from '../shared/person.ts'
 import { sprache, t } from '../shared/sprache.ts'
 import type { ChatAnsicht, ChatBild, ChatBlock, ChatErlaubnis, ChatEreignis, ChatGespraech, ChatNachricht, ChatZustand } from '../shared/typen'
 import { nbAusSchluessel } from '../shared/chatSchluessel.ts'
-import { ABGEBROCHEN, ergebnisText, GESTOPPT, gesehenKennungen, gespraechsOrdner, leseGespraech, letzteModellKennungen, listeGespraeche } from './chatVerlauf.ts'
+import { ABGEBROCHEN, ergebnisText, GESTOPPT, gesehenKennungen, gespraechsOrdner, leseGespraech, letzteModellKennungen, listeGespraeche, schnittVorFrage } from './chatVerlauf.ts'
 import {
   ablageDatei,
   abschnitte,
@@ -150,7 +150,8 @@ class Einstellungen {
 // der App): gesehen = letzte Zeile der Ablage, die diese Sitzung kennt; abschnitt = Beginn des Gesprächs in der
 // Ablage (nach „Neues Gespräch“ gilt die Sitzung nicht mehr); gabelung: aus einem älteren Gespräch übernommen, beim
 // ersten Start als Kopie fortsetzen (--fork-session), damit das alte unverändert bleibt
-type Sitzung = { sitzung: string | null; gesehen: string | null; abschnitt: string; gabelung?: boolean }
+// bis: beim nächsten Start nur bis zu diesem Eintrag der Sitzung fortsetzen, als Kopie („Neu formulieren“, umformulieren)
+type Sitzung = { sitzung: string | null; gesehen: string | null; abschnitt: string; gabelung?: boolean; bis?: string }
 class Sitzungen {
   private datei: string
   private daten: { gespraeche: Record<string, Sitzung>; uebernommen: string[] } = { gespraeche: {}, uebernommen: [] }
@@ -223,6 +224,7 @@ class Gespraech {
   private gesehen: string | null = null
   private abschnitt = ''
   private gabelung = false
+  private bis: string | null = null
   laeuft = false
   private neustarten = false // Modell, Denken oder Berechtigung geändert, während Claude noch arbeitete
   private teil = '' // laufende Antwort; bleibt nach Stopp stehen
@@ -276,12 +278,14 @@ class Gespraech {
       this.sitzung = s.sitzung
       this.gesehen = s.gesehen
       this.gabelung = s.gabelung === true
+      this.bis = typeof s.bis === 'string' && /^[\w-]+$/.test(s.bis) ? s.bis : null
     } else {
       // anderswo ein neues Gespräch begonnen: die alte Sitzung passt nicht mehr
       if (this.prozess) this.beendeProzess()
       this.sitzung = null
       this.gesehen = null
       this.gabelung = false
+      this.bis = null
     }
     this.abschnitt = a.start
     return zeilen
@@ -306,7 +310,7 @@ class Gespraech {
   }
 
   private merke(): void {
-    this.g.sitzungen.setze(this.schluessel, { sitzung: this.sitzung, gesehen: this.gesehen, abschnitt: this.abschnitt, ...(this.gabelung ? { gabelung: true } : {}) })
+    this.g.sitzungen.setze(this.schluessel, { sitzung: this.sitzung, gesehen: this.gesehen, abschnitt: this.abschnitt, ...(this.gabelung ? { gabelung: true } : {}), ...(this.bis ? { bis: this.bis } : {}) })
   }
 
   // von außen geändert (Handy, anderer Rechner)? Dann neu lesen und melden; nicht, während Claude hier arbeitet
@@ -380,7 +384,7 @@ class Gespraech {
       '--model', e.modell,
       '--effort', e.denken,
       '--permission-mode', e.berechtigung,
-      ...(this.sitzung ? ['--resume', this.sitzung, ...(this.gabelung ? ['--fork-session'] : [])] : [])
+      ...(this.sitzung ? ['--resume', this.sitzung, ...(this.bis ? ['--resume-session-at', this.bis] : []), ...(this.gabelung || this.bis ? ['--fork-session'] : [])] : [])
     ]
     // Ein API-Schlüssel in der Umgebung würde die normale Anmeldung von Claude Code überstimmen
     const env: Record<string, string> = {}
@@ -438,6 +442,7 @@ class Gespraech {
     if (m.type === 'system' && m.subtype === 'init' && typeof m.session_id === 'string') {
       this.sitzung = m.session_id
       this.gabelung = false // die Kopie hat jetzt ihre eigene Kennung
+      this.bis = null
       this.merke()
       this.g.einstellungen.notiereKennung(m.model)
       this.melde({ art: 'zustand', zustand: this.kurz() })
@@ -531,6 +536,7 @@ class Gespraech {
       this.sitzung = null
       this.gesehen = null
       this.gabelung = false
+      this.bis = null
       this.merke()
       this.nachtraegeAblegen()
       this.teil = ''
@@ -551,6 +557,7 @@ class Gespraech {
       this.sitzung = null
       this.gesehen = null
       this.gabelung = false
+      this.bis = null
       this.merke()
       this.nachtraegeAblegen()
       this.teil = ''
@@ -694,20 +701,26 @@ class Gespraech {
     }
   }
 
-  async sende(text: string, kontext: string, bilder: ChatBild[], ordner?: string, app?: string): Promise<{ fehler: string } | null> {
+  // ersetzen: neu formulierte Frage (umformulieren); ersetzt = ID der alten Frage, verlauf = deren Vorgeschichte
+  async sende(text: string, kontext: string, bilder: ChatBild[], ordner?: string, app?: string, ersetzen?: { ersetzt: string; verlauf: string }): Promise<{ fehler: string } | null> {
     if (!this.g.claude) return { fehler: t('Claude Code ist auf diesem Rechner nicht installiert.') }
     if (!text.trim() && !bilder.length) return { fehler: t('Die Nachricht ist leer.') }
     if (app && this.laeuft) return { fehler: 'Claude arbeitet noch.' }
-    if (this.laeuft && this.prozess) return await this.nachtrag(text, kontext, bilder)
+    if (this.laeuft && this.prozess && !ersetzen) return await this.nachtrag(text, kontext, bilder)
     if (this.laeuft) return { fehler: t('Claude arbeitet noch. Erst warten oder stoppen.') }
     this.zuletzt = Date.now()
-    // was inzwischen am Handy oder an einem anderen Rechner dazukam (oder alles, wenn diese Sitzung neu ist)
+    // was inzwischen am Handy oder an einem anderen Rechner dazukam (oder alles, wenn diese Sitzung neu ist); bei einer
+    // neu formulierten Frage nur, was vor der alten Frage stand
     const zeilen = this.lade()
-    const vorher = this.sitzung ? nachholen(zeilen, this.gesehen, this.sitzung) : aktuell(zeilen).zeilen
+    let vorher = this.sitzung ? nachholen(zeilen, this.gesehen, this.sitzung) : aktuell(zeilen).zeilen
+    const bisAlte = ersetzen ? vorher.findIndex((z) => z.id === ersetzen.ersetzt) : -1
+    if (bisAlte >= 0) vorher = vorher.slice(0, bisAlte)
     const person = personAus(this.g.vault)
     const verlauf = vorher.length
       ? `<laborbuch-verlauf>${this.sitzung ? 'Inzwischen in diesem Gespräch:' : 'Bisheriges Gespräch:'}\n${verlaufText(vorher, 20000, person ?? undefined)}\n</laborbuch-verlauf>\n\n`
-      : ''
+      : ersetzen?.verlauf
+        ? `${ersetzen.verlauf}\n\n`
+        : ''
     // zum Eintrag das Projekt und die Startseite seines Gedächtnisses
     let hinweis = ''
     try {
@@ -736,7 +749,7 @@ class Gespraech {
     const dateien = await this.legeEigeneBilder(gueltig)
     const zeile: AblageZeile = app
       ? { id: randomUUID(), von: 'app', zeit: new Date().toISOString(), text: app, quelle: 'desktop', rechner: this.g.rechner, ...(this.sitzung ? { sitzung: this.sitzung } : {}) }
-      : { id: randomUUID(), von: PERSON, zeit: new Date().toISOString(), text, quelle: 'desktop', rechner: this.g.rechner, ...(this.sitzung ? { sitzung: this.sitzung } : {}), ...(inhalt.length > 1 ? { bilder: inhalt.length - 1 } : {}), ...(dateien.length ? { bildDateien: dateien } : {}) }
+      : { id: randomUUID(), von: PERSON, zeit: new Date().toISOString(), text, quelle: 'desktop', rechner: this.g.rechner, ...(this.sitzung ? { sitzung: this.sitzung } : {}), ...(inhalt.length > 1 ? { bilder: inhalt.length - 1 } : {}), ...(dateien.length ? { bildDateien: dateien } : {}), ...(ersetzen ? { ersetzt: ersetzen.ersetzt } : {}) }
     try {
       await this.lege(zeile)
     } catch (err) {
@@ -746,8 +759,16 @@ class Gespraech {
     this.merke()
     this.starte()
     const n: ChatNachricht = app ? alsNachrichten([zeile])[0] : { id: zeile.id, rolle: 'du', bloecke: text.trim() ? [{ art: 'text', text }] : [], bilder: inhalt.length - 1, ...(dateien.length ? { bildDateien: dateien } : {}) }
-    this.nachrichten.push(n)
-    this.melde({ art: 'nachricht', nachricht: n })
+    if (ersetzen) {
+      // die alte Frage und was danach kam (die Sperre) verschwinden aus dem Chat, wie beim nächsten Lesen der Ablage
+      const j = this.nachrichten.findIndex((x) => x.id === ersetzen.ersetzt)
+      if (j >= 0) this.nachrichten = this.nachrichten.slice(0, j)
+      this.nachrichten.push(n)
+      this.melde({ art: 'geladen', nachrichten: this.nachrichten })
+    } else {
+      this.nachrichten.push(n)
+      this.melde({ art: 'nachricht', nachricht: n })
+    }
     this.teil = ''
     this.zug = []
     this.gestoppt = false
@@ -756,6 +777,44 @@ class Gespraech {
     this.wartend.push({ zeile, nachricht: n, nachtrag: false })
     this.schreibe({ type: 'user', message: { role: 'user', content: inhalt } })
     return null
+  }
+
+  // „Neu formulieren“ nach einer Sperre der Schutzfilter (Wunsch vom 07.12.2026: die Frage oben anpassen statt eines
+  // neuen Gesprächs). Claude Code macht mit einer Kopie der Sitzung bis vor der alten Frage weiter (--resume-session-at
+  // mit --fork-session); die bisherige Sitzung bleibt unverändert. In der Ablage bleibt alles stehen, die neue Frage trägt
+  // ersetzt, im Chat stehen die alte Frage und die Sperre danach nicht mehr. Bilder der alten Frage gehen nicht mit.
+  async umformulieren(alteId: string, text: string, kontext: string, ordner?: string): Promise<{ fehler: string } | null> {
+    if (this.laeuft) return { fehler: t('Claude arbeitet noch. Erst warten oder stoppen.') }
+    if (!text.trim()) return { fehler: t('Die Nachricht ist leer.') }
+    const a = aktuell(this.lade()).zeilen
+    const i = a.findIndex((z) => z.id === alteId && istPerson(z.von))
+    if (i < 0) return { fehler: t('Die Frage steht nicht mehr im Gespräch.') }
+    let verlauf = ''
+    if (this.sitzung) {
+      let roh: string | null = null
+      try {
+        roh = readFileSync(join(gespraechsOrdner(this.g.vault), `${this.sitzung}.jsonl`), 'utf8')
+      } catch {
+        roh = null
+      }
+      const schnitt = roh === null ? null : schnittVorFrage(roh, a[i].text)
+      if (roh === null || (schnitt && !schnitt.eltern)) {
+        // Sitzung hier nicht zu finden, oder die alte Frage war ihre erste: neu, mit dem Gespräch davor als Vorgeschichte
+        this.sitzung = null
+        this.gabelung = false
+        this.bis = null
+        this.gesehen = null
+        this.beendeProzess()
+      } else if (schnitt?.eltern) {
+        this.bis = schnitt.eltern
+        verlauf = schnitt.verlauf
+        this.gesehen = a[i - 1]?.id ?? null
+        this.beendeProzess() // ein ruhender Prozess hat die ganze Sitzung geladen
+      }
+      // sonst kennt die Sitzung die alte Frage nicht (z. B. am Handy gestellt) und bleibt, wie sie ist
+      this.merke()
+    }
+    return this.sende(text, kontext, [], ordner, undefined, { ersetzt: alteId, verlauf })
   }
 
   // Nachricht, während Claude arbeitet: gleich an Claude Code, mit dem Stand der App, ohne Vorgeschichte (die kennt
@@ -857,6 +916,7 @@ class Gespraech {
     this.sitzung = null
     this.gesehen = null
     this.gabelung = false
+    this.bis = null
     this.abschnitt = start
     this.nachrichten = []
     this.teil = ''
@@ -920,6 +980,7 @@ class Gespraech {
         this.sitzung = sitzung
         this.gesehen = letzte
         this.gabelung = true
+        this.bis = null
         this.merke()
       }
       return this.zustand()
@@ -944,6 +1005,7 @@ class Gespraech {
     this.sitzung = sitzung
     this.gesehen = letzte
     this.gabelung = true
+    this.bis = null
     this.merke()
     return this.zustand()
   }
@@ -993,6 +1055,13 @@ export class ClaudeChat {
   async sende(schluessel: unknown, text: string, kontext: string, bilder: ChatBild[], ordner?: string): Promise<{ fehler: string } | null> {
     const g = this.hole(schluessel)
     const r = await g.sende(text, kontext, bilder, ordner)
+    this.raeumeAuf()
+    return r
+  }
+
+  // „Neu formulieren“ nach einer Sperre: die Frage alteId durch text ersetzen
+  async umformulieren(schluessel: unknown, alteId: string, text: string, kontext: string, ordner?: string): Promise<{ fehler: string } | null> {
+    const r = await this.hole(schluessel).umformulieren(alteId, text, kontext, ordner)
     this.raeumeAuf()
     return r
   }

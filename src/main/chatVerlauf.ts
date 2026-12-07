@@ -8,9 +8,10 @@ import { neuereKennung } from '../shared/modellVersion.ts'
 
 type Roh = Record<string, unknown>
 
-// Claude Code legt je Arbeitsordner einen Ordner an, jedes Zeichen außer Buchstaben und Ziffern wird zu "-"
-export function gespraechsOrdner(arbeitsordner: string, heim = homedir()): string {
-  return join(heim, '.claude', 'projects', arbeitsordner.replace(/[^a-zA-Z0-9]/g, '-'))
+// Claude Code legt je Arbeitsordner einen Ordner an, jedes Zeichen außer Buchstaben und Ziffern wird zu "-"; der
+// Einstellungsordner ist CLAUDE_CONFIG_DIR, wenn gesetzt (wie bei Claude Code selbst), sonst ~/.claude
+export function gespraechsOrdner(arbeitsordner: string, heim = homedir(), konfig = process.env.CLAUDE_CONFIG_DIR): string {
+  return join(konfig || join(heim, '.claude'), 'projects', arbeitsordner.replace(/[^a-zA-Z0-9]/g, '-'))
 }
 
 // Kontext, den die App jeder Nachricht voranstellt; in der Anzeige weglassen
@@ -31,6 +32,33 @@ function texteVon(inhalt: unknown): string[] {
   if (typeof inhalt === 'string') return [inhalt]
   if (!Array.isArray(inhalt)) return []
   return inhalt.flatMap((b: Roh) => (b && b.type === 'text' && typeof b.text === 'string' ? [b.text] : []))
+}
+
+// „Neu formulieren“ nach einer Sperre (chat.ts umformulieren): wo die Sitzung vor ihrer letzten Frage endet. Gesucht wird
+// der letzte Prompt (Nachricht des Nutzers, kein Werkzeugergebnis, nichts von Claude Code selbst). Endet er mit dem Text
+// der Frage, ist eltern der Eintrag davor (null: es war die erste Frage der Sitzung) und verlauf der Block
+// <laborbuch-verlauf>, den die App der Frage mitgegeben hatte; sonst null (die Sitzung kennt die Frage nicht).
+export function schnittVorFrage(text: string, frage: string): { eltern: string | null; verlauf: string } | null {
+  let letzte: { eltern: string | null; roh: string } | null = null
+  for (const zeile of text.split(/\r?\n/)) {
+    if (!zeile.trim()) continue
+    let m: Roh
+    try {
+      m = JSON.parse(zeile) as Roh
+    } catch {
+      continue
+    }
+    const msg = m.message as Roh | undefined
+    if (m.type !== 'user' || !msg || m.isMeta === true || m.isSidechain === true || m.isCompactSummary === true) continue
+    const inhalt = msg.content
+    if (Array.isArray(inhalt) && (inhalt as Roh[]).some((b) => b?.type === 'tool_result')) continue
+    const roh = texteVon(inhalt).join('\n')
+    if (!roh.trim() || istIntern(roh) || UNTERBROCHEN.test(roh)) continue
+    letzte = { eltern: typeof m.parentUuid === 'string' ? m.parentUuid : null, roh }
+  }
+  if (!letzte || !frage.trim() || !letzte.roh.trimEnd().endsWith(frage.trim())) return null
+  const v = /<laborbuch-verlauf>[\s\S]*?<\/laborbuch-verlauf>/.exec(letzte.roh)
+  return { eltern: letzte.eltern, verlauf: v ? v[0] : '' }
 }
 
 function kuerze(t: string, n: number): string {

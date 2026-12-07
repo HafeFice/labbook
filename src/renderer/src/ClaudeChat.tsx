@@ -682,12 +682,20 @@ function Hereinkommend({ text }: { text: string }) {
 
 // Sperre durch die Schutzfilter von Anthropic (Wunsch vom 05.11.2026, Bild: „API Error: Opus 5.5's safeguards
 // flagged this session …“). Claude Code schreibt das als Antwort in den Chat. Darunter zwei Knöpfe: dieselbe Frage
-// mit dem anderen Modell noch einmal schicken, oder sie in einem neuen Gespräch (neuer Reiter, also neue Sitzung)
-// umformulieren, so wie die Meldung es vorschlägt.
+// mit dem anderen Modell noch einmal schicken, oder sie oben an Ort und Stelle umformulieren (Wunsch vom 07.12.2026;
+// bis dahin öffnete das einen neuen Reiter). Die neue Frage ersetzt die alte samt Sperre (chat.ts umformulieren).
 export function istSchutzSperre(text: string): boolean {
   return /API Error/i.test(text) && /safeguards?\b|legal\/aup|usage polic/i.test(text)
 }
-type Schutz = { modell: string; liste: string[]; name: (m: string) => string; nochmal: (frage: string, modell: string) => void; umformulieren: (frage: string) => void }
+type Schutz = {
+  modell: string
+  liste: string[]
+  name: (m: string) => string
+  nochmal: (frage: string, modell: string) => void
+  bearbeitet: string | null // ID der Frage, die gerade umformuliert wird
+  bearbeite: (id: string | null) => void
+  umformulieren: (id: string, text: string) => Promise<boolean>
+}
 const SchutzKontext = createContext<Schutz | null>(null)
 // Antwortknöpfe ([[antwort:…]] in Claudes Text, Einrichtung mit Claude): ein Klick schickt den Text
 const AntwortKontext = createContext<((text: string) => void) | null>(null)
@@ -707,7 +715,7 @@ function AntwortKnoepfe({ antworten }: { antworten: string[] }) {
 }
 // „Nochmal mit …“: ein Klick nimmt das naheliegende andere Modell, der Pfeil daneben öffnet alle (Wunsch vom 07.12.2026:
 // z. B. mit Opus 5 statt Sonnet 5.5 weiter); die Liste ist dieselbe wie unten in der Modellwahl
-function SchutzKnoepfe({ frage }: { frage: string }) {
+function SchutzKnoepfe({ frage, frageId }: { frage: string; frageId: string }) {
   const s = useContext(SchutzKontext)
   const [offen, setOffen] = useState(false)
   const huelle = useRef<HTMLSpanElement>(null)
@@ -726,7 +734,7 @@ function SchutzKnoepfe({ frage }: { frage: string }) {
       document.removeEventListener('keydown', taste)
     }
   }, [offen])
-  if (!s || !frage.trim()) return null
+  if (!s || !frage.trim() || s.bearbeitet === frageId) return null
   const anderes = s.modell === 'opus' ? 'sonnet' : 'opus'
   const andere = s.liste.filter((m) => m !== s.modell)
   return (
@@ -758,27 +766,84 @@ function SchutzKnoepfe({ frage }: { frage: string }) {
           </span>
         )}
       </span>
-      <button type="button" className="knopf zweit" onClick={() => s.umformulieren(frage)} title={t('In einem neuen Gespräch neu formulieren')}>
+      <button type="button" className="knopf zweit" onClick={() => s.bearbeite(frageId)} title={t('Die Frage oben ändern und noch einmal schicken')}>
         {t('Neu formulieren')}
       </button>
     </div>
   )
 }
 
+// die Frage über der Sperre an Ort und Stelle ändern: Enter schickt, Umschalt+Enter macht eine neue Zeile, Esc bricht ab
+function FrageBearbeiten({ n }: { n: ChatNachricht }) {
+  const s = useContext(SchutzKontext)
+  const [text, setText] = useState(() => n.bloecke.map((b) => (b.art === 'text' ? b.text : '')).join('\n'))
+  const [schickt, setSchickt] = useState(false)
+  const feld = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    const f = feld.current
+    if (!f) return
+    f.focus()
+    f.setSelectionRange(f.value.length, f.value.length)
+  }, [])
+  useLayoutEffect(() => {
+    const f = feld.current
+    if (!f) return
+    f.style.height = 'auto'
+    f.style.height = `${Math.min(f.scrollHeight, 320)}px`
+  }, [text])
+  if (!s) return null
+  const schicke = async () => {
+    if (!text.trim() || schickt) return
+    setSchickt(true)
+    if (!(await s.umformulieren(n.id, text))) setSchickt(false)
+  }
+  return (
+    <div className="chat-du chat-du-bearbeiten">
+      <textarea
+        ref={feld}
+        value={text}
+        rows={1}
+        disabled={schickt}
+        aria-label={t('Frage ändern')}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') s.bearbeite(null)
+          else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault()
+            void schicke()
+          }
+        }}
+      />
+      <div className="chat-du-bearbeiten-knoepfe">
+        <button type="button" className="knopf zweit" onClick={() => s.bearbeite(null)} disabled={schickt}>
+          {t('Abbrechen')}
+        </button>
+        <button type="button" className="knopf" onClick={() => void schicke()} disabled={schickt || !text.trim()}>
+          {t('Senden')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function Verlauf({ nachrichten, laeuft }: { nachrichten: ChatNachricht[]; laeuft: boolean }) {
   const rk = useContext(RollKontext)
+  const schutz = useContext(SchutzKontext)
   const stuecke = stueckeVon(nachrichten)
   // Knöpfe nur unter einer Sperre, die als Letztes kam; die Frage ist die letzte vom Nutzer davor
   const letztes = stuecke[stuecke.length - 1]
   const sperre = !laeuft && letztes?.art === 'text' && istSchutzSperre(letztes.text) ? letztes.key : null
-  const frageVorSperre = sperre
-    ? (stuecke.filter((x): x is Extract<Stueck, { art: 'du' }> => x.art === 'du').pop()?.n.bloecke.map((b) => (b.art === 'text' ? b.text : '')).join('\n') ?? '')
-    : ''
+  const frageStueck = sperre ? stuecke.filter((x): x is Extract<Stueck, { art: 'du' }> => x.art === 'du').pop() : undefined
+  const frageVorSperre = frageStueck?.n.bloecke.map((b) => (b.art === 'text' ? b.text : '')).join('\n') ?? ''
   return (
     <>
       {stuecke.map((st) =>
         st.art === 'du' ? (
-          <Nachricht key={st.n.id} n={st.n} laeuft={laeuft} />
+          st === frageStueck && schutz?.bearbeitet === st.n.id ? (
+            <FrageBearbeiten key={st.n.id} n={st.n} />
+          ) : (
+            <Nachricht key={st.n.id} n={st.n} laeuft={laeuft} />
+          )
         ) : st.art === 'text' ? (
           (() => {
             // Antwortknöpfe aus dem Text, angeboten nur unter Claudes letzter Antwort
@@ -792,7 +857,7 @@ function Verlauf({ nachrichten, laeuft }: { nachrichten: ChatNachricht[]; laeuft
                 ) : (
                   <div className="chat-text" dangerouslySetInnerHTML={{ __html: chatHtml(gestopptAnzeigen(a.text)) }} />
                 )}
-                {st.key === sperre && <SchutzKnoepfe frage={frageVorSperre} />}
+                {st.key === sperre && frageStueck && <SchutzKnoepfe frage={frageVorSperre} frageId={frageStueck.n.id} />}
                 {!laeuft && st === letztes && <AntwortKnoepfe antworten={a.antworten} />}
                 <Kopieren text={a.text} />
               </div>
@@ -1071,6 +1136,7 @@ export function ClaudeChat({ eintrag, notizbuch, sichtbar }: { eintrag: Eintrag 
   const reiterTitelRef = useRef(reiterTitel)
   reiterTitelRef.current = reiterTitel
   const [zuFrage, setZuFrage] = useState<number | null>(null) // ✕ an einem Reiter, in dem Claude noch arbeitet
+  const [bearbeitet, setBearbeitet] = useState<{ gespraech: string; id: string } | null>(null) // Frage über einer Sperre, die umformuliert wird
   // Namen der übrigen Reiter nach dem Start oder beim Wechsel des Eintrags aus ihrem Gespräch holen
   const reiterListe = reiter.reiter.join(',')
   useEffect(() => {
@@ -1660,13 +1726,10 @@ export function ClaudeChat({ eintrag, notizbuch, sichtbar }: { eintrag: Eintrag 
   }, [verlauf])
 
   // neues Gespräch als weiterer Reiter; das bisherige bleibt offen (ist es noch leer, bleibt es einfach)
-  const neuesGespraech = async (entwurf?: string) => {
+  const neuesGespraech = async () => {
     if (ansicht) return setAnsicht(null)
     setVerlauf(null)
-    if (!chat || (!nachrichten.length && !laeuft)) {
-      if (entwurf) setEingabe(entwurf)
-      return feld.current?.focus()
-    }
+    if (!chat || (!nachrichten.length && !laeuft)) return feld.current?.focus()
     const nr = Math.max(...reiter.reiter) + 1
     if (nr > 999) return
     const k = reiterSchluessel(basis, nr)
@@ -1676,13 +1739,12 @@ export function ClaudeChat({ eintrag, notizbuch, sichtbar }: { eintrag: Eintrag 
       delete neu[k]
       return neu
     })
-    if (entwurf) merkeEntwurf(k, entwurf) // steht nach dem Wechsel im Eingabefeld
     setzeReiter(basis, { reiter: [...reiter.reiter, nr], aktiv: nr })
     feld.current?.focus()
   }
 
   // nach einer Sperre der Schutzfilter (SchutzKnoepfe): mit dem anderen Modell noch einmal, nur der Text (mitgeschickte
-  // Bilder gehen dabei nicht mit), oder im neuen Gespräch umformulieren
+  // Bilder gehen dabei nicht mit), oder die Frage oben umformulieren (FrageBearbeiten)
   const schutz: Schutz = {
     modell,
     liste: [...(modellListe?.vorn ?? MODELLE_VORN), ...(modellListe?.weitere ?? MODELLE_WEITERE)],
@@ -1696,7 +1758,20 @@ export function ClaudeChat({ eintrag, notizbuch, sichtbar }: { eintrag: Eintrag 
       const r = await chat.sende(gespraech, frage, kontext, [], eintragsOrdner)
       if (r) setFehler(r.fehler)
     },
-    umformulieren: (frage) => void neuesGespraech(frage)
+    bearbeitet: bearbeitet?.gespraech === gespraech ? bearbeitet.id : null,
+    bearbeite: (id) => setBearbeitet(id ? { gespraech, id } : null),
+    umformulieren: async (id, text) => {
+      if (!chat) return false
+      setFehler('')
+      unten.current = true
+      const r = await chat.umformulieren(gespraech, id, text, kontext, eintragsOrdner)
+      if (r) {
+        setFehler(r.fehler)
+        return false
+      }
+      setBearbeitet(null)
+      return true
+    }
   }
   // Antwortknopf: nur sein Text, ohne angehängte Bilder; der Entwurf im Eingabefeld bleibt (Prüfung vom 08.11.2026)
   const antworte = (text: string) => {

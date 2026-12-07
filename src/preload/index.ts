@@ -201,6 +201,7 @@ const api: Api = {
   chat: {
     zustand: (gespraech) => ipcRenderer.invoke('chat:zustand', gespraech),
     sende: (gespraech, text, kontext, bilder, ordner) => ipcRenderer.invoke('chat:sende', gespraech, text, kontext, bilder, ordner),
+    umformulieren: (gespraech, alteId, text, kontext, ordner) => ipcRenderer.invoke('chat:umformulieren', gespraech, alteId, text, kontext, ordner),
     erlaube: (anfrage, erlauben, immer) => ipcRenderer.send('chat:erlaube', anfrage, erlauben, immer),
     stopp: (gespraech) => ipcRenderer.send('chat:stopp', gespraech),
     neu: (gespraech) => ipcRenderer.invoke('chat:neu', gespraech),

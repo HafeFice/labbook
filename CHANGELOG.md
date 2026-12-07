@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1 (2026-12-07)
+
+- Chat: after a safeguards stop, "Rephrase" now turns the question above into an edit field instead of opening a new
+  conversation. The edited question replaces the old one and the error; Claude Code continues from a copy of the
+  session that ends before the old question, so the earlier conversation is kept. The old lines stay in the chat
+  file and are only hidden.
+- Claude Code conversations are looked up in `CLAUDE_CONFIG_DIR` when that variable is set.
+
 ## 1.2.0 (2026-12-07)
 
 - LC-MS window: drag runs in the list on the left or in the legend to change their order. Stacked traces now follow

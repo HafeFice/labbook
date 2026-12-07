@@ -27,6 +27,9 @@ export type AblageZeile = {
   bilder?: number
   bildDateien?: string[] // Bilder, die der Nutzer mitgeschickt hat, als Pfad im Vault (seit 03.11.2026; vom Handy nur die Zahl)
   neu?: boolean // hier beginnt ein neues Gespräch
+  // „Neu formulieren“ nach einer Sperre (Wunsch vom 07.12.2026): diese Frage tritt an die Stelle der Frage mit dieser ID;
+  // die alte Frage und alles danach bleiben in der Datei, im Gespräch stehen sie nicht mehr (ohneErsetzte)
+  ersetzt?: string
 }
 
 export const NEUES_GESPRAECH = 'Neues Gespräch'
@@ -98,6 +101,17 @@ export function abschnitte(zeilen: AblageZeile[]): Abschnitt[] {
   for (const z of zeilen) {
     if (z.neu) aus.push({ start: z.id, zeilen: [] })
     else aus[aus.length - 1].zeilen.push(z)
+  }
+  return aus.map((a) => ({ ...a, zeilen: ohneErsetzte(a.zeilen) }))
+}
+
+// Eine neu formulierte Frage (ersetzt) nimmt die alte Frage und alles danach aus dem Gespräch
+export function ohneErsetzte(zeilen: AblageZeile[]): AblageZeile[] {
+  const aus: AblageZeile[] = []
+  for (const z of zeilen) {
+    const i = z.ersetzt ? aus.findIndex((x) => x.id === z.ersetzt) : -1
+    if (i >= 0) aus.length = i
+    aus.push(z)
   }
   return aus
 }

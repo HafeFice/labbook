@@ -992,6 +992,10 @@ textarea.einrichtung-feld { resize: vertical; min-height: 2.6em; }
 .chat-vorschlag:hover, .chat-vorschlag:focus-visible { border-color: var(--claude); color: var(--text); outline: none; }
 .chat-du { align-self: flex-end; max-width: 85%; padding: 8px 13px; border-radius: 14px; background: #ebebef; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-du.wartet { opacity: 0.55; }
+/* Frage über einer Sperre umformulieren (07.12.2026): dieselbe Blase, darin das Textfeld, Knöpfe darunter rechts */
+.chat-du-bearbeiten { width: 85%; box-sizing: border-box; white-space: normal; box-shadow: inset 0 0 0 1px #c9cbd3; }
+.chat-du-bearbeiten textarea { display: block; width: 100%; box-sizing: border-box; min-height: 22px; max-height: 320px; padding: 0; border: 0; outline: none; resize: none; background: transparent; font: inherit; line-height: 1.45; color: inherit; overflow-y: auto; }
+.chat-du-bearbeiten-knoepfe { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
 /* Aufzählung in der eigenen Nachricht: Punkt vor der Zeile, umbrochene Zeilen bündig mit dem Text */
 .chat-du-absatz { display: block; }
 .chat-du-punkt { position: relative; display: block; padding-left: 1.05em; }

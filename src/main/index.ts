@@ -1156,6 +1156,11 @@ app.whenReady().then(async () => {
     const b = Array.isArray(bilder) ? bilder.filter((x): x is ChatBild => !!x && typeof x.typ === 'string' && typeof x.base64 === 'string') : []
     return chat.sende(gespraech, typeof text === 'string' ? text : '', typeof kontext === 'string' ? kontext.slice(0, 2000) : '', b, typeof ordner === 'string' ? ordner : undefined)
   })
+  ipcMain.handle('chat:umformulieren', (_e, gespraech: unknown, alteId: unknown, text: unknown, kontext: unknown, ordner: unknown) => {
+    if (!chat) return keinChat()
+    if (typeof alteId !== 'string') return { fehler: 'Ungültige Frage.' }
+    return chat.umformulieren(gespraech, alteId, typeof text === 'string' ? text : '', typeof kontext === 'string' ? kontext.slice(0, 2000) : '', typeof ordner === 'string' ? ordner : undefined)
+  })
   ipcMain.on('chat:erlaube', (_e, anfrage: unknown, erlauben: unknown, immer: unknown) => {
     if (typeof anfrage === 'string') chat?.erlaube(anfrage, erlauben === true, immer === true)
   })
