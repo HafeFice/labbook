@@ -7,9 +7,10 @@ the app and can be synced with OneDrive, Nextcloud or any other file sync.
 
 ![Planning a reaction in the stoichiometry table, then stacking and reordering LC-MS runs](docs/bilder/demo.gif)
 
-[![Full demo, 1:32, with sound: stoichiometry, parallel runs, overview, NMR, LC-MS and Claude](docs/bilder/demo_video.png)](docs/bilder/demo.mp4)
+[![Full demo, 1:32, with sound: stoichiometry, parallel runs, overview, NMR, LC-MS and Claude](docs/bilder/demo_video.png)](https://github.com/HafeFice/labbook/raw/main/docs/bilder/demo.mp4)
 
-*Full demo (MP4, 1:32, with sound): click the picture. All entries, spectra and runs in the demo are invented.*
+*Full demo (MP4, 1:32, with sound, 4.5 MB): click the picture to download it. All entries, spectra and runs in the
+demo are invented.*
 
 An AI assistant (Claude, by Anthropic) can be connected through Claude Code. It is optional; everything else works
 without it and without any network connection.
