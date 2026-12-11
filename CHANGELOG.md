@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.3 (2026-12-11)
+
+- LC-MS window: each run in the list has its own TIC (or BPC) row with a checkbox, so the MS trace can be shown or
+  hidden per run. If the MS overlay is off, ticking one run turns it on for that run only; changing the overlay
+  setting applies to all runs again.
+- LC-MS window: clicking the header of a run selects it, so a click in the chromatogram shows the mass spectrum of
+  that run. An open spectrum switches to the same time window of the newly selected run. The arrow collapses and
+  expands the run.
+- Data block: the row under the pointer is highlighted.
+
 ## 1.2.2 (2026-12-07)
 
 - LC-MS window: dragging in the legend is now animated. The grabbed run follows the pointer, the other rows (traces

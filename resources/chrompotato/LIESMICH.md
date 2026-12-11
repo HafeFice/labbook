@@ -11,3 +11,6 @@ Reihenfolge gilt für die Spuren, gestapelt von oben nach unten, und lässt sich
 
 Seit 1.2.2 der App (07.12.2026): Das Ziehen in der Legende ist animiert (die übrigen Zeilen rutschen auf ihren neuen
 Platz, Esc bricht ab), die Runs links gleiten nach dem Umsortieren an ihren neuen Platz.
+
+Seit 1.2.3 (11.12.2026): Jeder Run hat links eine Zeile für seinen TIC (bzw. BPC) zum An- und Abwählen; ein Klick
+auf den Kopf einer Kachel wählt den Run (das Massenspektrum kommt dann aus ihm), der Pfeil klappt auf und zu.

@@ -89,7 +89,9 @@ aside{background:var(--panel);display:flex;flex-direction:column;min-height:0}
 .group.drop-after{box-shadow:0 3px 0 var(--uv)}
 .ghead{display:flex;align-items:center;gap:6px;padding:6px 7px;cursor:pointer;background:var(--panel)}
 .ghead:hover{background:var(--panel2)}
-.ghead .caret{color:var(--dim);width:9px;flex:none;font-size:9px;transition:transform .15s}
+.ghead .caret{color:var(--dim);width:17px;margin:-4px -4px -4px -5px;padding:4px 0;text-align:center;flex:none;font-size:9px;transition:transform .15s}
+.ghead .caret:hover{color:var(--text)}
+.trace.tic .sw{background-image:repeating-linear-gradient(90deg,transparent 0 3px,rgba(255,255,255,.75) 3px 5px)}
 .group.collapsed .caret{transform:rotate(-90deg)}
 .ghead .gn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:550}
 .ghead .x{opacity:0;color:var(--dim);padding:0 2px;font-size:12px}
@@ -3959,6 +3961,22 @@ function wlRange() {
 // Reihenfolge der Runs ändern (Ziehen links oder in der Legende, Wunsch vom 07.12.2026); sie bestimmt die Reihenfolge
 // der Spuren, im gestapelten Bild von oben nach unten
 let dragSid = null;
+// Einen Run wählen (Kachelkopf oder Spur): seine Spur wird die aktive, aus ihm kommt beim nächsten Klick ins
+// Chromatogramm das Massenspektrum; ist schon eines offen, zeigt es gleich dasselbe Zeitfenster aus diesem Run
+function waehleRun(s, t) {
+  const spuren = S.traces.filter(x => x.sampleId === s.id);
+  t = t || spuren.find(x => x.visible) || spuren[0];
+  if (!t) return;
+  t.visible = true; S.activeTid = t.id; S.selPeak = null;
+  const r = S.specRange;
+  if (r && s.ms && S.specSampleId !== s.id) setSpectrum(s, r[0], r[1]);
+  renderSamples(); refreshAll();
+}
+// TIC/BPC eines Runs im Chromatogramm: die Auswahl „Overlay MS trace“ gilt für alle, das Häkchen in der Kachel für den
+// einzelnen Run (tic: true/false); ohne eigenes Häkchen zeigt ein Run ihn, solange eine seiner Spuren sichtbar ist
+function ticSichtbar(s) {
+  return S.msTrace !== 'none' && !!s.ms && (s.tic != null ? s.tic : S.traces.some(t => t.sampleId === s.id && t.visible));
+}
 function moveSample(id, targetId, after) {
   if (id === targetId) return;
   const s = S.samples.find(x => x.id === id);
@@ -4024,16 +4042,41 @@ function renderSamples() {
         e.stopPropagation();
         pickColor(t.color, v => { t.color = v; renderSamples(); drawUV(); });
       };
-      d.onclick = () => { t.visible = true; S.activeTid = t.id; S.selPeak = null; renderSamples(); refreshAll(); };
+      d.onclick = () => waehleRun(s, t);
       list.appendChild(d);
     }
+    // TIC (oder BPC, je nach Auswahl unter „Overlay MS trace“) dieses Runs an- und abwählen (Wunsch vom 11.12.2026)
+    if (s.ms) {
+      const art = S.msTrace === 'none' ? 'TIC' : S.msTrace;
+      const d = document.createElement('div');
+      d.className = 'trace tic';
+      d.title = `Show the ${art} of this run in the chromatogram`;
+      d.innerHTML = `<input type="checkbox" ${ticSichtbar(s) ? 'checked' : ''} title="show">
+        <span class="sw" style="background-color:${S.style.msColor}"></span>
+        <span class="tn">${art}</span>`;
+      const schalte = an => {
+        // ist das Overlay aus, schaltet ein Häkchen es ein, aber nur für diesen Run
+        if (an && S.msTrace === 'none') {
+          for (const x of S.samples) if (x !== s) x.tic = false;
+          S.msTrace = 'TIC'; $('#msTrace').value = 'TIC'; saveSettings();
+        }
+        s.tic = an;
+        renderSamples(); drawUV();
+      };
+      d.querySelector('input').onclick = e => { e.stopPropagation(); schalte(e.target.checked); };
+      d.onclick = () => schalte(!ticSichtbar(s));
+      list.appendChild(d);
+    }
+    // Klick auf den Kopf wählt den Run, der Pfeil klappt ihn auf und zu (Wunsch vom 11.12.2026)
+    g.querySelector('.caret').title = 'Collapse or expand';
     g.querySelector('.ghead').onclick = e => {
       if (e.target.classList.contains('x')) return;
-      s.collapsed = !s.collapsed; renderSamples();
+      if (e.target.classList.contains('caret')) { s.collapsed = !s.collapsed; renderSamples(); return; }
+      waehleRun(s);
     };
     const head = g.querySelector('.ghead');
     head.draggable = true;
-    head.title = 'Drag to change the order (stacked: top to bottom)';
+    head.title = 'Click to select this run (a click in the chromatogram then shows its mass spectrum); drag to change the order';
     head.addEventListener('dragstart', e => {
       dragSid = s.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', s.shortName || s.name);
       g.classList.add('dragging');
@@ -4299,7 +4342,7 @@ function drawUV() {
 
   if (S.msTrace !== 'none') {
     for (const s of S.samples) {
-      if (!s.ms || !S.traces.some(t => t.sampleId === s.id && t.visible)) continue;
+      if (!ticSichtbar(s)) continue;
       const t = Dsp.tic(s.ms.scans, S.msTrace);
       let m = -Infinity; for (let i = 0; i < t.values.length; i++) if (t.values[i] > m) m = t.values[i];
       const y = Float32Array.from(t.values, v => v / (m || 1) * (S.norm ? 100 : maxAll) * 0.92);
@@ -5443,7 +5486,7 @@ function init() {
   $('#offPlus').onclick = () => { const t = activeTrace(); if (t) setOffset((t.yOffset || 0) + offStep()); };
   $('#offMinus').onclick = () => { const t = activeTrace(); if (t) setOffset((t.yOffset || 0) - offStep()); };
   $('#offZero').onclick = () => setOffset(0);
-  $('#msTrace').onchange = e => { S.msTrace = e.target.value; drawUV(); saveSettings(); };
+  $('#msTrace').onchange = e => { S.msTrace = e.target.value; for (const x of S.samples) delete x.tic; renderSamples(); drawUV(); saveSettings(); };
   $('#btnShowAll').onclick = () => setAllVisible(true);
   $('#btnShowNone').onclick = () => setAllVisible(false);
   $('#btnIsoCalc').onclick = () => isoCalc();

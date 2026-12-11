@@ -1224,6 +1224,10 @@ textarea.einrichtung-feld { resize: vertical; min-height: 2.6em; }
 .in-stufen .tabelle tr.stufe-leiste > td { border: 0 !important; }
 .aktionen button.symbol { display: inline-grid; place-items: center; width: 26px; padding: 0; }
 .rohdaten-tabelle .rohdaten-quelle { white-space: nowrap; }
+/* Zeile unter dem Mauszeiger leicht hinterlegt, damit man sieht, in welcher man ist (Wunsch vom 11.12.2026) */
+.rohdaten-tabelle tbody td { transition: background-color 0.08s; }
+.rohdaten-tabelle tbody tr:hover > td { background: #eef2f7; }
+.rohdaten-tabelle tbody tr.vorschlag:hover > td { background: #fbe9db; }
 /* kleine Vorschau einer Messung (NMR, LC-MS) beim Darüberfahren */
 .daten-vorschau { position: fixed; z-index: 50; padding: 8px 10px 6px; border: 1px solid var(--linie); border-radius: 10px; background: #fff; box-shadow: 0 8px 24px rgba(20, 30, 45, 0.16); pointer-events: none; }
 .daten-vorschau-kopf { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; font-size: 11.5px; color: var(--text-2); }
