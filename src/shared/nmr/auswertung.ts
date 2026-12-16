@@ -42,6 +42,17 @@ const lmMarkeAus = (v: unknown): { ppm: number; text: string } | null => {
   return typeof x.ppm === 'number' && Number.isFinite(x.ppm) && typeof x.text === 'string' && x.text.trim() ? { ppm: x.ppm, text: x.text.trim().slice(0, 40) } : null
 }
 
+// Bezug beim Ändern der Integralliste behalten (Rückmeldung vom 16.12.2026: nach einem neu gesetzten Integral sprangen
+// alle Werte auf „kleinstes deutliches = 1 H“ zurück). Das Bezugsintegral wird in der neuen Liste gesucht, erst als
+// dasselbe Objekt, sonst mit denselben Grenzen; ist es weg (entfernt, geteilt), gibt es keinen Bezug mehr.
+export function bezugNach(alt: NmrIntegral[], neu: NmrIntegral[], bezug: NmrAuswertung['bezug']): NmrAuswertung['bezug'] {
+  const b = bezug ? alt[bezug.index] : undefined
+  if (!bezug || !b) return null
+  let k = neu.indexOf(b)
+  if (k < 0) k = neu.findIndex((i) => i.von === b.von && i.bis === b.bis)
+  return k < 0 ? null : { index: k, h: bezug.h }
+}
+
 // gespeicherte Auswertung prüfen; Unbekanntes oder Falsches fällt auf die Vorgaben zurück
 export function leseAuswertung(roh: unknown, messung: string, experiment: string): NmrAuswertung | null {
   if (!roh || typeof roh !== 'object') return null

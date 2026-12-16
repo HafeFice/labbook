@@ -24,7 +24,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { autoPhase, basislinieVon, leseMessung, phase, phaseWie, ppmAchse, savitzkyGolay, transformiere, VORGABEN, type Einstellungen, type Messung } from '../../../shared/nmr/verarbeitung'
 import { bericht, findePeaks, gipfel, integralBereiche, integriere, LM_SIGNALE, lmSignaleVoll, loesungsmittelSignale, loesungsmittelText, multiplett, rauschen, type Achse, type Art, type LmSignal, type Multiplett, type Peak } from '../../../shared/nmr/analyse'
-import { INTEGRAL_HOEHE, leseAuswertung, type NmrAuswertung, type NmrIntegral } from '../../../shared/nmr/auswertung'
+import { bezugNach, INTEGRAL_HOEHE, leseAuswertung, type NmrAuswertung, type NmrIntegral } from '../../../shared/nmr/auswertung'
 import { brukerSpektrum } from '../../../shared/bruker'
 import { signalBereich } from '../../../shared/nmrBeschriftung'
 import { SvgKontext } from '../../../shared/svgKontext'
@@ -646,7 +646,10 @@ export function NmrApp() {
   // ältere Auswertungen kennen den Unterschied nicht, dort nimmt der Knopf alle weg. Strg+Z holt sie zurück.
   const entferneAutomatische = () => {
     setGewaehlt(null)
-    aendere((x) => ({ ...x, integrale: x.integrale.some((i) => i.auto) ? x.integrale.filter((i) => !i.auto) : [], bezug: null }))
+    aendere((x) => {
+      const integrale = x.integrale.some((i) => i.auto) ? x.integrale.filter((i) => !i.auto) : []
+      return { ...x, integrale, bezug: bezugNach(x.integrale, integrale, x.bezug) }
+    })
   }
   const rueckgaengig = () => {
     const v = verlauf[verlauf.length - 1]
@@ -894,18 +897,24 @@ export function NmrApp() {
   const fuegeIntegralHinzu = (von: number, bis: number) => {
     const neu = { von: Math.max(von, bis), bis: Math.min(von, bis) }
     const liste = [...(aJetzt.current?.integrale ?? []), neu].sort((p, q) => q.von - p.von)
-    aendere((x) => ({ ...x, integrale: liste, bezug: null }))
+    aendere((x) => ({ ...x, integrale: liste, bezug: bezugNach(x.integrale, liste, x.bezug) }))
     setGewaehlt(liste.indexOf(neu))
   }
   const entferneIntegrale = (von: number, bis: number) => {
     const hi = Math.max(von, bis)
     const lo = Math.min(von, bis)
     setGewaehlt(null)
-    aendere((x) => ({ ...x, integrale: x.integrale.filter((i) => i.bis > hi || i.von < lo), bezug: null }))
+    aendere((x) => {
+      const integrale = x.integrale.filter((i) => i.bis > hi || i.von < lo)
+      return { ...x, integrale, bezug: bezugNach(x.integrale, integrale, x.bezug) }
+    })
   }
   const entferneIntegral = (k: number) => {
     setGewaehlt(null)
-    aendere((x) => ({ ...x, integrale: x.integrale.filter((_, j) => j !== k), bezug: null }))
+    aendere((x) => {
+      const integrale = x.integrale.filter((_, j) => j !== k)
+      return { ...x, integrale, bezug: bezugNach(x.integrale, integrale, x.bezug) }
+    })
   }
   const teileIntegral = (ppm: number) =>
     aendere((x) => {
@@ -913,7 +922,7 @@ export function NmrApp() {
       if (k < 0) return x
       const i = x.integrale[k]
       const neu = [...x.integrale.slice(0, k), { von: i.von, bis: ppm }, { von: ppm, bis: i.bis }, ...x.integrale.slice(k + 1)]
-      return { ...x, integrale: neu, bezug: null }
+      return { ...x, integrale: neu, bezug: bezugNach(x.integrale, neu, x.bezug) }
     })
   // Spitze des Peaks unter dem Zeiger (im Umkreis von 8 px, ragt der Peak darüber hinaus, bis zu seinem Gipfel):
   // darauf eicht das Referenz-Werkzeug (Wunsch: auf den höchsten Teil des Peaks), darauf zielen „Einzeln“ und

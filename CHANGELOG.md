@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.4 (2026-12-16)
+
+- NMR window: after you set an integral to a number of protons, adding, removing or splitting another integral no
+  longer resets all values to "smallest clear one = 1 H". The reference stays on the same integral; only if that
+  integral itself is removed or split does the reference fall back.
+
 ## 1.2.3 (2026-12-11)
 
 - LC-MS window: each run in the list has its own TIC (or BPC) row with a checkbox, so the MS trace can be shown or

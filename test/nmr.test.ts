@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { fft } from '../src/shared/nmr/fft.ts'
 import { phase, polynomBasis, savitzkyGolay, whittaker } from '../src/shared/nmr/verarbeitung.ts'
 import { autoBereiche, bericht, erkenne, findePeaks, gipfel, integralBereiche, integriere, multiplett, prominenzVon, rauschen, type Achse } from '../src/shared/nmr/analyse.ts'
-import { INTEGRAL_HOEHE, leseAuswertung } from '../src/shared/nmr/auswertung.ts'
+import { bezugNach, INTEGRAL_HOEHE, leseAuswertung } from '../src/shared/nmr/auswertung.ts'
 
 test('FFT: Sinus ergibt einen Peak an der richtigen Stelle, hin und zurück gleich', () => {
   const n = 64
@@ -262,4 +262,23 @@ test('Spektrum spiegeln: das Signal liegt danach auf der anderen Seite der Sende
   const roh = { version: 1, messung: 'NMR/x', experiment: '1', einstellungen: { spiegeln: true } }
   assert.equal(leseAuswertung(roh, 'NMR/x', '1')?.einstellungen.spiegeln, true)
   assert.equal('spiegeln' in (leseAuswertung({ ...roh, einstellungen: {} }, 'NMR/x', '1')?.einstellungen ?? {}), false)
+})
+
+test('Bezug bleibt beim Hinzufügen, Entfernen und Teilen anderer Integrale am selben Integral', () => {
+  const a = { von: 7.5, bis: 7.2 }
+  const b = { von: 4.0, bis: 3.8 }
+  const c = { von: 2.0, bis: 1.9 }
+  const alt = [a, b, c]
+  const bezug = { index: 1, h: 2 }
+  // neues Integral weiter links: Index des Bezugs rückt nach
+  const neu = { von: 9.0, bis: 8.9 }
+  assert.deepEqual(bezugNach(alt, [neu, a, b, c], bezug), { index: 2, h: 2 })
+  // anderes Integral entfernt
+  assert.deepEqual(bezugNach(alt, [b, c], bezug), { index: 0, h: 2 })
+  // gleiche Grenzen, neues Objekt (z. B. nach Rückgängig)
+  assert.deepEqual(bezugNach(alt, [a, { von: 4.0, bis: 3.8 }, c], bezug), { index: 1, h: 2 })
+  // Bezugsintegral selbst entfernt oder geteilt: kein Bezug mehr
+  assert.equal(bezugNach(alt, [a, c], bezug), null)
+  assert.equal(bezugNach(alt, [a, { von: 4.0, bis: 3.9 }, { von: 3.9, bis: 3.8 }, c], bezug), null)
+  assert.equal(bezugNach(alt, alt, null), null)
 })
