@@ -80,6 +80,11 @@ const ANLEITUNG = [
   'Bilder, die du mit Read ansiehst, zeigt die App [Name] im Chat (sie hebt sie dafür unter Laborbuch/_Claude-Bilder auf, nicht im Eintrag). Unter „Bilder“ des Eintrags steht nur, was du mit datei_ablegen ablegst: deine Abbildungen für [Name] (Spektren, Auswertungen), keine Kontrollbilder oder Zwischenfassungen. Eine verbesserte Fassung eines Bilds, das schon unter „Bilder“ steht, legst du mit datei_ablegen und ersetzt (Dateiname des alten Bilds) ab: das alte kommt in den Papierkorb der App, das neue bekommt seinen Namen, Unterschrift und Platz. Bilder im Laborbuch nie mit der Shell verschieben, umbenennen oder überschreiben.'
 ].join('\n')
 
+// Einstellungen der App aus jedem Gespräch, mit Rückfrage in der App (seit 18.12.2026)
+export const EINSTELLEN = 'mcp__laborbuch__einrichtung_setzen'
+const EINSTELLEN_ANLEITUNG =
+  'Einstellungen der App (Ordner der Rohdaten und ihre Art, Bestandslisten, Name, neues Projekt) änderst du auf Wunsch mit einrichtung_setzen; sieh vorher mit einrichtung_stand und ordner_ansehen nach. Die App zeigt [Name] jede Änderung und fragt mit „Erlauben“; lehnt [Name] ab, bleibt alles, wie es war. Andere Einstellungen (Sprache, LC-MS-Anlage, Updates) stellt [Name] selbst in der Einrichtung ein.'
+
 // Kennzeichen der Gespräche je Eintrag und vom Handy in den Sitzungen von Claude Code: die gehören nicht in die Liste
 // der Gespräche aus der Zeit davor
 const NEUE_ART = /<laborbuch-kontext>(Gespräch zum Eintrag|Gespräch zur Notizbuchseite|Allgemeines Gespräch|Nachricht vom Handy)/
@@ -350,6 +355,13 @@ class Gespraech {
     return !!this.prozess
   }
 
+  // Einstellungsdatei für Claude Code: vor einrichtung_setzen immer fragen (siehe starte)
+  private einstellungenFragen(): string {
+    const datei = join(this.g.ordner, 'chat-einstellungen-fragen.json')
+    writeFileSync(datei, JSON.stringify({ permissions: { ask: [EINSTELLEN] } }, null, 2))
+    return datei
+  }
+
   private starte(): void {
     const claude = this.g.claude
     if (this.prozess || !claude) return
@@ -366,7 +378,7 @@ class Gespraech {
         ? '\nDie Person nutzt die App auf Englisch: antworte auf Englisch, auch wenn diese Anweisungen deutsch sind. Schreibt sie selbst deutsch, antworte deutsch.'
         : '\nAntworte auf Deutsch. Schreibt die Person selbst in einer anderen Sprache, antworte in ihrer.'
     // dazu der Abschnitt „Ausführlich“ der mitgelieferten Anleitung; ihr Kern kommt als Anweisung des MCP-Servers
-    writeFileSync(anleitung, chatAnleitung(this.g.vault, `${ANLEITUNG}${englisch}\n\n${appWissen().ausfuehrlich}${einrichtung ? `\n\n${einrichtungsLeitfaden()}` : ''}`))
+    writeFileSync(anleitung, chatAnleitung(this.g.vault, `${ANLEITUNG}${einrichtung ? '' : `\n${EINSTELLEN_ANLEITUNG}`}${englisch}\n\n${appWissen().ausfuehrlich}${einrichtung ? `\n\n${einrichtungsLeitfaden()}` : ''}`))
     const args = [
       '-p',
       '--input-format', 'stream-json',
@@ -378,8 +390,12 @@ class Gespraech {
       '--append-system-prompt-file', anleitung,
       // Entscheidung: Claude trägt über die Laborbuch-Werkzeuge direkt ein (markiert), ohne Rückfrage
       '--allowedTools', 'mcp__laborbuch',
-      // Einstellungen der App ändern nur im Gespräch der Einrichtung (Prüfung vom 08.11.2026)
-      ...(einrichtung ? [] : ['--disallowedTools', 'mcp__laborbuch__einrichtung_setzen']),
+      // Einstellungen der App: im Gespräch der Einrichtung ohne Rückfrage (die Person bestätigt dort im Gespräch), in
+      // allen anderen Gesprächen seit 18.12.2026 auch, aber nur nach einem Klick auf „Erlauben“ (Wunsch vom 18.12.2026:
+      // Claude konnte z. B. den Ordner der NMR-Daten nicht ändern). Bis dahin war das Werkzeug dort gesperrt (Prüfung
+      // vom 08.11.2026). Die ask-Regel geht in Claude Code vor --allowedTools und gilt auch im Modus „auto“ (geprüft mit
+      // Claude Code 2.1.345: Rückfrage kam, Ablehnen hielt das Werkzeug an).
+      ...(einrichtung ? [] : ['--settings', this.einstellungenFragen()]),
       ...this.g.zusatz,
       '--model', e.modell,
       '--effort', e.denken,

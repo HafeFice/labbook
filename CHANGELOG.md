@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.5 (2026-12-18)
+
+- Chat: Claude can now change the app settings in every conversation, not only in the setup conversation: raw data
+  folders and their type of analysis (for example the NMR folder), inventory lists, your name, a new project. Each
+  change needs your click on "Allow"; the card lists what would change. In the setup conversation nothing changes.
+
 ## 1.2.4 (2026-12-16)
 
 - NMR window: after you set an integral to a number of protons, adding, removing or splitting another integral no

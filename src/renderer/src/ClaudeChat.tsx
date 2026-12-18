@@ -18,6 +18,7 @@ import { siehtAusWieDatei } from '../../shared/chatDatei'
 import { datumDe } from './format'
 import { alsMarkdown, beiLeertaste, beiNeuerZeile, beiRuecktaste, beiTab, duTeile, type ListenAenderung } from './chatListe'
 import { sprache, t } from '../../shared/sprache'
+import { einstellungZeilen } from '../../shared/einstellungAnzeige'
 import { istAelter, modellVersion } from '../../shared/modellVersion'
 import { MODELLE_VORN, MODELLE_WEITERE, modellName } from '../../shared/modelle'
 
@@ -374,6 +375,8 @@ export function werkzeugText(name: string, eingabe: unknown): string {
       return t('Sucht Rohdaten zu {nr}', { nr: String(e.nr) })
     case 'daten_verknuepfen':
       return t('Verknüpft {pfad}', { pfad: kurz(e.pfad, 40) })
+    case 'einrichtung_setzen':
+      return t('Ändert die Einstellungen der App')
   }
   switch (name) {
     case 'Read':
@@ -488,7 +491,9 @@ function WerkzeugBild({ bild, hoehe = 240 }: { bild: string; hoehe?: number }) {
 
 function Erlaubnis({ e }: { e: ChatErlaubnis }) {
   const ein = (e.eingabe && typeof e.eingabe === 'object' ? e.eingabe : {}) as Roh
-  const detail = ein.command ?? ein.file_path ?? ein.url ?? ein.query ?? ''
+  // Einstellungen der App: lesbar, was sich ändert; jedes Mal fragen, deshalb ohne „Immer erlauben“ (seit 18.12.2026)
+  const einstellen = e.werkzeug === 'mcp__laborbuch__einrichtung_setzen'
+  const detail = einstellen ? einstellungZeilen(e.eingabe).join('\n') || JSON.stringify(e.eingabe, null, 1) : (ein.command ?? ein.file_path ?? ein.url ?? ein.query ?? '')
   return (
     <div className="chat-erlaubnis" role="alert">
       <p>
@@ -499,7 +504,7 @@ function Erlaubnis({ e }: { e: ChatErlaubnis }) {
         <button type="button" className="knopf" onClick={() => api.chat?.erlaube(e.anfrage, true, false)}>
           {t('Erlauben')}
         </button>
-        {e.immerMoeglich && (
+        {e.immerMoeglich && !einstellen && (
           <button type="button" className="knopf zweit" onClick={() => api.chat?.erlaube(e.anfrage, true, true)} title={t('Für dieses Gespräch nicht mehr fragen')}>
             {t('Immer erlauben')}
           </button>
