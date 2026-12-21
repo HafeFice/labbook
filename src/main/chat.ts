@@ -25,7 +25,7 @@ import { fuerPerson, istPerson, PERSON } from '../shared/person.ts'
 import { sprache, t } from '../shared/sprache.ts'
 import type { ChatAnsicht, ChatBild, ChatBlock, ChatErlaubnis, ChatEreignis, ChatGespraech, ChatNachricht, ChatZustand } from '../shared/typen'
 import { nbAusSchluessel } from '../shared/chatSchluessel.ts'
-import { ABGEBROCHEN, ergebnisText, GESTOPPT, gesehenKennungen, gespraechsOrdner, leseGespraech, letzteModellKennungen, listeGespraeche, schnittVorFrage } from './chatVerlauf.ts'
+import { ABGEBROCHEN, ergebnisText, GESTOPPT, gesehenKennungen, gespraechsOrdner, leseGespraech, listeGespraeche, schnittVorFrage } from './chatVerlauf.ts'
 import {
   ablageDatei,
   abschnitte,
@@ -49,7 +49,7 @@ import {
 import { EINRICHTUNG } from '../shared/chatSchluessel.ts'
 import { beendeWarten, wartenFuer, wartenKurz } from './warten.ts'
 import { neuereKennung } from '../shared/modellVersion.ts'
-import { gueltigesModell, KURZNAMEN, modellListe, type ModellListe } from '../shared/modelle.ts'
+import { festesModell, GELERNTE_FAMILIEN, gueltigesModell, KURZNAMEN, lernbareKennung, modellListe, STANDARD_MODELL, type ModellListe } from '../shared/modelle.ts'
 
 type Roh = Record<string, unknown>
 
@@ -91,57 +91,58 @@ const NEUE_ART = /<laborbuch-kontext>(Gespräch zum Eintrag|Gespräch zur Notizb
 
 // Modell, Denken und Berechtigung gelten für alle Gespräche; in chat.json (liest auch handyClaude.ts)
 class Einstellungen {
-  modell = 'opus'
+  modell = STANDARD_MODELL
   denken = 'high'
   berechtigung = 'auto'
-  kennungen: Record<string, string> = {} // opus → claude-opus-5-5, wie zuletzt von Claude Code gemeldet
-  fable: string[] = [] // Fable-Kennungen, die in Gesprächen von Claude Code vorkamen (für die Modellwahl, seit 19.11.2026)
-  private fableGelesen = 0
+  kennungen: Record<string, string> = {} // haiku → claude-haiku-5-5, wie zuletzt von Claude Code gemeldet
+  // Kennungen von Opus, Fable und Sonnet, die in Gesprächen von Claude Code vorkamen (für die Modellwahl; Fable seit
+  // 19.11.2026, Opus und Sonnet seit 21.12.2026)
+  gesehen: string[] = []
+  private gelesen = 0
   private datei: string
 
   constructor(ordner: string) {
     this.datei = join(ordner, 'chat.json')
     try {
-      const s = JSON.parse(readFileSync(this.datei, 'utf8')) as { modell?: string; denken?: string; berechtigung?: string; kennungen?: Record<string, unknown>; fable?: unknown }
-      if (Array.isArray(s.fable)) this.fable = s.fable.filter((k): k is string => typeof k === 'string' && /^claude-fable-\d+(-\d{1,2})?$/.test(k)).slice(0, 20)
+      const s = JSON.parse(readFileSync(this.datei, 'utf8')) as { modell?: string; denken?: string; berechtigung?: string; kennungen?: Record<string, unknown>; fable?: unknown; gesehen?: unknown }
+      // `fable`: so hieß die Liste bis 1.2.5
+      const gesehen = Array.isArray(s.gesehen) ? s.gesehen : Array.isArray(s.fable) ? s.fable : []
+      this.gesehen = gesehen.filter(lernbareKennung).slice(-40)
       for (const [k, v] of Object.entries(s.kennungen ?? {})) if (KURZNAMEN.includes(k) && typeof v === 'string' && /^[\w.-]{1,80}$/.test(v)) this.kennungen[k] = v
-      if (gueltigesModell(s.modell)) this.modell = s.modell
+      if (gueltigesModell(s.modell)) this.modell = festesModell(s.modell)
       if (typeof s.denken === 'string' && DENKEN.includes(s.denken)) this.denken = s.denken
       if (typeof s.berechtigung === 'string' && BERECHTIGUNGEN.includes(s.berechtigung)) this.berechtigung = s.berechtigung
     } catch {
       /* noch nichts gewählt */
     }
-    // dazu die Versionen aus den Gesprächen von Claude Code auf diesem Rechner (auch Terminal); je Wahl gilt die neueste
-    // (Rückmeldung vom 09.11.2026: nach dem Herunterstufen auf Opus 5 stand Opus 5.5 nicht mehr zur Auswahl)
-    for (const [k, v] of Object.entries(letzteModellKennungen(KURZNAMEN))) this.kennungen[k] = neuereKennung(this.kennungen[k], v)
   }
 
   merke(): void {
     try {
-      writeFileSync(this.datei, JSON.stringify({ modell: this.modell, denken: this.denken, berechtigung: this.berechtigung, kennungen: this.kennungen, fable: this.fable }))
+      writeFileSync(this.datei, JSON.stringify({ modell: this.modell, denken: this.denken, berechtigung: this.berechtigung, kennungen: this.kennungen, gesehen: this.gesehen }))
     } catch {
       /* nicht schlimm */
     }
   }
 
-  // Liste für die Modellwahl: die gemerkten und die in den Gesprächen von Claude Code gesehenen Fable-Kennungen
+  // Liste für die Modellwahl: die gemerkten und die in den Gesprächen von Claude Code gesehenen Kennungen
   // (höchstens alle zehn Minuten neu gelesen; Claude-App und Terminal schreiben dort mit)
   modelle(): ModellListe {
-    if (Date.now() - this.fableGelesen > 10 * 60_000) {
-      this.fableGelesen = Date.now()
-      const neu = gesehenKennungen('fable').filter((k) => !this.fable.includes(k))
+    if (Date.now() - this.gelesen > 10 * 60_000) {
+      this.gelesen = Date.now()
+      const neu = gesehenKennungen(GELERNTE_FAMILIEN).filter((k) => !this.gesehen.includes(k))
       if (neu.length) {
-        this.fable = [...this.fable, ...neu].slice(-20)
+        this.gesehen = [...this.gesehen, ...neu].slice(-40)
         this.merke()
       }
     }
-    return modellListe(this.fable)
+    return modellListe(this.gesehen)
   }
 
-  // genaue Kennung des gewählten Modells merken (für die Anzeige „Opus 5.5“), aber nur, wenn sie neuer ist: eine Antwort
-  // von Opus 5 nach dem Herunterstufen macht aus „Opus 5.5“ kein „Opus 5“; true, wenn sie neu ist
+  // genaue Kennung hinter dem Kurznamen merken (für die Anzeige „Haiku 5.5“), aber nur, wenn sie neuer ist: eine Antwort
+  // nach dem Herunterstufen macht die Anzeige nicht älter; true, wenn sie neu ist
   notiereKennung(kennung: unknown): boolean {
-    // nur für die Kurznamen (opus, sonnet, haiku); eine feste Kennung (claude-opus-5) zeigt ihre Nummer selbst
+    // nur für Kurznamen (haiku); eine feste Kennung (claude-opus-5-6) zeigt ihre Nummer selbst
     if (!KURZNAMEN.includes(this.modell) || typeof kennung !== 'string' || !/^[\w.-]{1,80}$/.test(kennung) || !kennung.includes(this.modell)) return false
     const neu = neuereKennung(this.kennungen[this.modell], kennung)
     if (this.kennungen[this.modell] === neu) return false
@@ -1144,7 +1145,7 @@ export class ClaudeChat {
 
   waehleModell(modell: unknown): void {
     if (!gueltigesModell(modell)) return
-    this.g.einstellungen.modell = modell
+    this.g.einstellungen.modell = festesModell(modell)
     this.neuEinstellen()
   }
 

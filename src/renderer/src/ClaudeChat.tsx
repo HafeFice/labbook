@@ -20,7 +20,7 @@ import { alsMarkdown, beiLeertaste, beiNeuerZeile, beiRuecktaste, beiTab, duTeil
 import { sprache, t } from '../../shared/sprache'
 import { einstellungZeilen } from '../../shared/einstellungAnzeige'
 import { istAelter, modellVersion } from '../../shared/modellVersion'
-import { MODELLE_VORN, MODELLE_WEITERE, modellName } from '../../shared/modelle'
+import { MODELLE_VORN, MODELLE_WEITERE, modellName, STANDARD_MODELL } from '../../shared/modelle'
 
 
 // Wie lange Claude nachdenkt (Effort in Claude Code), von links nach rechts, mit den üblichen Namen
@@ -57,14 +57,15 @@ function ladeSchrift(): number {
 // Modellwahl wie in der Claude-App: Knopf mit dem Namen, darüber eine Liste mit Häkchen; darunter die Textgröße im Chat
 function ModellWahl(props: { wert: string; kennungen: Record<string, string>; liste?: { vorn: string[]; weitere: string[] }; antwort?: string; setze: (w: string) => void; berechtigung: string; setzeBerechtigung: (b: string) => void; schrift: number; setzeSchrift: (k: number) => void }) {
   const { wert, kennungen, antwort, setze, berechtigung, setzeBerechtigung, schrift, setzeSchrift } = props
-  // Liste aus dem Hauptprozess (lernt neue Fable-Versionen, shared/modelle.ts); ohne sie die mitgelieferte
+  // Liste aus dem Hauptprozess (lernt neue Versionen, shared/modelle.ts); ohne sie die mitgelieferte
   const VORN = props.liste?.vorn ?? MODELLE_VORN
   const WEITERE = props.liste?.weitere ?? MODELLE_WEITERE
   const vornRef = useRef(VORN)
   vornRef.current = VORN
   // hat Claude Code dieses Gespräch auf eine ältere Version gesetzt (Rückmeldung vom 09.11.2026: „von opus 5.5 auf opus
   // 5 runtergestuft“), steht das klein neben der Wahl; die Wahl selbst bleibt die neueste Version
-  const herunter = istAelter(antwort, kennungen[wert]) && modellVersion(antwort)?.familie === wert
+  const gewaehlt = modellVersion(wert) ? wert : kennungen[wert]
+  const herunter = istAelter(antwort, gewaehlt)
   const recht = BERECHTIGUNGEN.find((b) => b.wert === berechtigung) ?? BERECHTIGUNGEN[0]
   const [offen, setOffen] = useState(false)
   // „Weitere Modelle“ wie in der Claude-App: daneben aufklappend, beim Darüberfahren oder Klicken
@@ -136,8 +137,8 @@ function ModellWahl(props: { wert: string; kennungen: Record<string, string>; li
       <button type="button" className="modell-knopf" aria-haspopup="menu" aria-expanded={offen} title={t('Modell und Berechtigungen ({recht}: {info})', { recht: t(recht.text), info: t(recht.info) })} onClick={() => setOffen((o) => !o)}>
         {modellName(wert, kennungen[wert])}
         {herunter && (
-          <span className="modell-recht" title={t('Claude Code hat in diesem Gespräch auf {alt} heruntergestuft. Gewählt bleibt {neu}; ein neues Gespräch fragt wieder nach {neu}.', { alt: modellName(wert, antwort), neu: modellName(wert, kennungen[wert]) })}>
-            · {t('antwortet mit {name}', { name: modellName(wert, antwort) })}
+          <span className="modell-recht" title={t('Claude Code hat in diesem Gespräch auf {alt} heruntergestuft. Gewählt bleibt {neu}; ein neues Gespräch fragt wieder nach {neu}.', { alt: modellName(antwort ?? ''), neu: modellName(wert, kennungen[wert]) })}>
+            · {t('antwortet mit {name}', { name: modellName(antwort ?? '') })}
           </span>
         )}
         {recht.wert !== 'auto' && <span className="modell-recht">· {t(recht.text)}</span>}
@@ -740,7 +741,9 @@ function SchutzKnoepfe({ frage, frageId }: { frage: string; frageId: string }) {
     }
   }, [offen])
   if (!s || !frage.trim() || s.bearbeitet === frageId) return null
-  const anderes = s.modell === 'opus' ? 'sonnet' : 'opus'
+  // nach Opus das neueste Sonnet, sonst das neueste Opus (die Liste ist je Familie absteigend sortiert)
+  const familie = modellVersion(s.modell)?.familie === 'opus' ? 'sonnet' : 'opus'
+  const anderes = s.liste.find((m) => modellVersion(m)?.familie === familie) ?? STANDARD_MODELL
   const andere = s.liste.filter((m) => m !== s.modell)
   return (
     <div className="chat-schutz">
@@ -1074,7 +1077,7 @@ export function ClaudeChat({ eintrag, notizbuch, sichtbar }: { eintrag: Eintrag 
   const [laeuft, setLaeuft] = useState(false)
   const [verfuegbar, setVerfuegbar] = useState(true)
   const [ohneLaborbuch, setOhneLaborbuch] = useState(false)
-  const [modell, setModell] = useState('opus')
+  const [modell, setModell] = useState(STANDARD_MODELL)
   const [kennungen, setKennungen] = useState<Record<string, string>>({})
   const [modellListe, setModellListe] = useState<{ vorn: string[]; weitere: string[] } | undefined>(undefined)
   const [schrift, setSchrift] = useState(ladeSchrift)

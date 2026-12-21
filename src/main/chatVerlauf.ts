@@ -158,22 +158,11 @@ export function listeGespraeche(arbeitsordner: string, anzahl = 50, heim = homed
   return aus
 }
 
-// Welche Version je Wahl (opus, sonnet, haiku) zu haben ist, aus den Gesprächen von Claude Code auf diesem Rechner
-// (auch aus dem Terminal): die neueste, die in den jüngsten Dateien vorkommt. Gelesen wird nur das Ende der Dateien.
-export function letzteModellKennungen(wahlen: string[], heim = homedir(), dateienMax = 30, endeBytes = 120_000): Record<string, string> {
-  const aus: Record<string, string> = {}
-  for (const text of jungeEnden(heim, dateienMax, endeBytes))
-    // je Wahl die neueste Version, nicht die zuletzt genannte: nach einem Herunterstufen (Opus 5.5 → Opus 5) bleibt die
-    // Anzeige bei der neueren (Rückmeldung vom 09.11.2026, shared/modellVersion.ts)
-    for (const m of text.matchAll(/"model":"(claude-([a-z]+)-[a-z0-9-]+)"/g)) if (wahlen.includes(m[2])) aus[m[2]] = neuereKennung(aus[m[2]], m[1])
-  return aus
-}
-
-// alle Kennungen einer Familie (z. B. fable), die in den jüngsten Gesprächen von Claude Code vorkommen, für die
+// alle Kennungen dieser Familien (opus, fable, sonnet), die in den jüngsten Gesprächen von Claude Code vorkommen, für die
 // Modellwahl (shared/modelle.ts modellListe, Wunsch vom 19.11.2026: „Können wir diese Leiste auch so anpassen, dass sie immer updated, wenn Claude ein neues Modell rausbringt?“)
-export function gesehenKennungen(familie: string, heim = homedir(), dateienMax = 60, endeBytes = 120_000): string[] {
+export function gesehenKennungen(familien: string[], heim = homedir(), dateienMax = 60, endeBytes = 120_000): string[] {
   const aus = new Set<string>()
-  const muster = new RegExp(`"model":"(claude-${familie}-\\d+(?:-\\d{1,2})?)"`, 'g')
+  const muster = new RegExp(`"model":"(claude-(?:${familien.join('|')})-\\d+(?:-\\d{1,2})?)"`, 'g')
   for (const text of jungeEnden(heim, dateienMax, endeBytes)) for (const m of text.matchAll(muster)) aus.add(m[1])
   return [...aus]
 }

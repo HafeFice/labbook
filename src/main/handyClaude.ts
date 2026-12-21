@@ -10,7 +10,7 @@
 // bevor sie sie bearbeitet (Umbenennen in .<Name>.claude.~lb-<Prozess>; das gelingt nur einer, und die Nextcloud lädt
 // den Namen nicht hoch).
 import { spawn } from 'node:child_process'
-import { gueltigesModell } from '../shared/modelle.ts'
+import { festesModell, gueltigesModell, STANDARD_MODELL } from '../shared/modelle.ts'
 import { existsSync, promises as fsp, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { istPerson, PERSON } from '../shared/person.ts'
 import { hostname } from 'node:os'
@@ -314,11 +314,11 @@ export class HandyClaude {
     try {
       const d = JSON.parse(readFileSync(this.chatDatei, 'utf8')) as { modell?: unknown; denken?: unknown }
       return {
-        modell: gueltigesModell(d.modell) ? d.modell : 'opus',
+        modell: gueltigesModell(d.modell) ? festesModell(d.modell) : STANDARD_MODELL,
         denken: typeof d.denken === 'string' && /^(low|medium|high|xhigh|max)$/.test(d.denken) ? d.denken : 'high'
       }
     } catch {
-      return { modell: 'opus', denken: 'high' }
+      return { modell: STANDARD_MODELL, denken: 'high' }
     }
   }
 

@@ -224,8 +224,8 @@ export type ChatNachricht = { id: string; rolle: 'du' | 'claude'; bloecke: ChatB
 export type ChatErlaubnis = { anfrage: string; werkzeug: string; anzeige: string; eingabe: unknown; immerMoeglich: boolean }
 // Jeder Eintrag hat sein eigenes Gespräch (Schlüssel = Ordner des Eintrags), dazu das allgemeine ('_allgemein',
 // siehe chatSchluessel.ts).
-// teil: laufende Antwort bis hierher; kennungen: genaue Modellkennung je Wahl, wie Claude Code sie zuletzt gemeldet
-// hat (opus → claude-opus-5-5), je Wahl die neueste; antwort: Modell der letzten Antwort in diesem Gespräch (nach einem
+// teil: laufende Antwort bis hierher; kennungen: genaue Modellkennung je Kurzname, wie Claude Code sie zuletzt gemeldet
+// hat (haiku → claude-haiku-5-5), je Wahl die neueste; antwort: Modell der letzten Antwort in diesem Gespräch (nach einem
 // Herunterstufen älter als die gewählte Version)
 // warten: worauf Claude in diesem Gespräch mit auf_rohdaten_warten wartet (warten.ts)
 export type ChatZustand = { gespraech: string; verfuegbar: boolean; ohneLaborbuch?: boolean; sitzung: string | null; laeuft: boolean; teil?: string; modell: string; denken: string; berechtigung: string; kennungen: Record<string, string>; modelle?: { vorn: string[]; weitere: string[] }; antwort?: string; warten?: { id: string; text: string }[]; nachrichten: ChatNachricht[]; erlaubnisse: ChatErlaubnis[] }

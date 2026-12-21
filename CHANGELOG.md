@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.6 (2026-12-21)
+
+- Chat: Opus 5.6 and Sonnet 5.6 are in the model menu. Opus 5.5 and Sonnet 5.5 moved to "More models". Your current
+  choice stays as it is until you pick another model.
+- Chat: Opus and Sonnet are now chosen by exact version, so the menu shows the model that really answers, even when the
+  installed Claude Code does not know the newest one yet. New versions appear in the menu once Claude Code has used them
+  on this computer.
+
 ## 1.2.5 (2026-12-18)
 
 - Chat: Claude can now change the app settings in every conversation, not only in the setup conversation: raw data

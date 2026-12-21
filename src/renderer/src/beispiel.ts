@@ -1,5 +1,6 @@
 // Erfundene Beispieldaten für die Browser-Vorschau. Keine echten Einträge, Strukturen oder Messwerte.
 // Gespeichert wird nur im Speicher, mit derselben Logik zum Zusammenführen wie in der App.
+import { STANDARD_MODELL } from '../../shared/modelle'
 import type { Aenderung, Api, ChatApi, ChatEreignis, ChatNachricht, Eintrag, EintragKurz, NeuerEintragDaten, NmrSpektrum, Projekt, RohdatenFund, SpeicherAntwort, Stempel } from '../../shared/typen'
 import { kopieFelder } from '../../shared/kopie'
 import { ordne, verschiebe } from '../../shared/reihenfolge'
@@ -232,7 +233,7 @@ const chatGespraeche = new Map<string, ChatNachricht[]>()
 const chatVon = (g: string) => chatGespraeche.get(g) ?? (chatGespraeche.set(g, []), chatGespraeche.get(g)!)
 let chatAktiv = '_allgemein' // Gespräch, in dem gerade gespielt wird
 let chatLaeuft = false
-let chatModell = 'opus'
+let chatModell = STANDARD_MODELL
 let chatDenken = 'high'
 let chatBerechtigung = 'auto'
 let chatErlaubt: ((ja: boolean) => void) | null = null

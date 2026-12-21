@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { findeVaultMitQuelle, fuerLaborbuch, gueltigerOrdner, ladeListe, ladeProjekte, ladeWegNamen, sichererPfad, stoffeAusEintraegen, type VaultQuelle } from './laborbuch'
 import { leseEinstellungen, schreibeEinstellungen } from './einstellungen'
 import { aktuellerZoom, setzeZoom, wendeZoomAn, zoomSchritt, zoomTaste } from './fenstergroesse'
+import { STANDARD_MODELL } from '../shared/modelle'
 import { appName, setzeSprache, sprache, spracheAus, t } from '../shared/sprache'
 import { spracheVomInstaller } from './installerSprache'
 import { registriereEinrichtung, wendeRohdatenAn } from './einrichtung'
@@ -1149,7 +1150,7 @@ app.whenReady().then(async () => {
   const keinChat = () => ({ fehler: t('Kein Laborbuch gefunden.') })
   // Gespräch: Ordner des Eintrags oder '_allgemein' (chat.ts prüft den Schlüssel)
   ipcMain.handle('chat:zustand', (_e, gespraech: unknown) =>
-    chat?.zustand(gespraech) ?? { gespraech: '_allgemein', verfuegbar: false, ohneLaborbuch: !vault, sitzung: null, laeuft: false, modell: 'opus', denken: 'high', berechtigung: 'auto', kennungen: {}, nachrichten: [], erlaubnisse: [] }
+    chat?.zustand(gespraech) ?? { gespraech: '_allgemein', verfuegbar: false, ohneLaborbuch: !vault, sitzung: null, laeuft: false, modell: STANDARD_MODELL, denken: 'high', berechtigung: 'auto', kennungen: {}, nachrichten: [], erlaubnisse: [] }
   )
   ipcMain.handle('chat:sende', (_e, gespraech: unknown, text: unknown, kontext: unknown, bilder: unknown, ordner: unknown) => {
     if (!chat) return keinChat()

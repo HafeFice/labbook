@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { GESTOPPT, gespraechsOrdner, leseGespraech, leseGespraechMitEintraegen, letzteModellKennungen, listeGespraeche } from '../src/main/chatVerlauf.ts'
+import { GESTOPPT, gespraechsOrdner, leseGespraech, leseGespraechMitEintraegen, gesehenKennungen, listeGespraeche } from '../src/main/chatVerlauf.ts'
 
 // Zeilen wie in den Gesprächsdateien von Claude Code, Inhalte erfunden
 function zeilen(...z: object[]): string {
@@ -74,7 +74,7 @@ test('listeGespraeche: neueste zuerst, erste Frage als Titel, leere weg', () => 
   }
 })
 
-test('Modellversionen aus den Gesprächen von Claude Code: je Wahl die neueste aus den jüngsten Dateien', () => {
+test('Modellkennungen aus den Gesprächen von Claude Code: alle der gefragten Familien', () => {
   const heim = mkdtempSync(join(tmpdir(), 'lbmodelle-'))
   try {
     const a = join(heim, '.claude', 'projects', 'C--Projekt-A')
@@ -85,11 +85,9 @@ test('Modellversionen aus den Gesprächen von Claude Code: je Wahl die neueste a
     writeFileSync(join(b, 'neu.jsonl'), '{"message":{"model":"claude-opus-5-1"}}\n{"message":{"model":"claude-opus-5-5"}}\n')
     utimesSync(join(a, 'alt.jsonl'), new Date('2026-10-01'), new Date('2026-10-01'))
     utimesSync(join(b, 'neu.jsonl'), new Date('2026-10-20'), new Date('2026-10-20'))
-    assert.deepEqual(letzteModellKennungen(['opus', 'sonnet', 'haiku'], heim), { opus: 'claude-opus-5-5', haiku: 'claude-haiku-5-1' })
-    assert.deepEqual(letzteModellKennungen(['opus'], join(heim, 'gibtsnicht')), {})
-    // Rückmeldung vom 09.11.2026: im jüngsten Gespräch auf Opus 5 heruntergestuft, die Anzeige bleibt bei Opus 5.5
-    writeFileSync(join(b, 'neu.jsonl'), '{"message":{"model":"claude-opus-5-5"}}\n{"message":{"model":"claude-opus-5"}}\n')
-    assert.equal(letzteModellKennungen(['opus'], heim).opus, 'claude-opus-5-5')
+    assert.deepEqual(gesehenKennungen(['opus', 'fable', 'sonnet'], heim).sort(), ['claude-opus-5-1', 'claude-opus-5-5'])
+    assert.deepEqual(gesehenKennungen(['haiku'], heim), ['claude-haiku-5-1'])
+    assert.deepEqual(gesehenKennungen(['opus'], join(heim, 'gibtsnicht')), [])
   } finally {
     rmSync(heim, { recursive: true, force: true })
   }
